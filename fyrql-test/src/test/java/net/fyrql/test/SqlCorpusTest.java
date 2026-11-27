@@ -244,6 +244,25 @@ public class SqlCorpusTest {
                     + " FROM t GROUP BY b ORDER BY b",
             "SELECT k, count(DISTINCT b) FILTER (WHERE a > 1) AS cd, sum(DISTINCT a) FILTER (WHERE a < 5) AS sd"
                     + " FROM t GROUP BY k ORDER BY k",
+            // Aggregates with DISTINCT of one column, grouped in two steps, beside counts, sums, min and max.
+            "SELECT k, count(*), count(DISTINCT b), count(b), sum(a), min(b), max(d) FROM t GROUP BY k ORDER BY k",
+            "SELECT count(DISTINCT a), sum(DISTINCT a), avg(DISTINCT a), count(*), sum(e) FROM t",
+            "SELECT b, count(DISTINCT c), sum(DISTINCT c), avg(DISTINCT c), count(c) FROM t GROUP BY b ORDER BY b",
+            "SELECT g, count(DISTINCT x), sum(DISTINCT x), count(*) FROM (VALUES (1, 0.0::DOUBLE), (1, -0.0::DOUBLE),"
+                    + " (1, 'NaN'::DOUBLE), (1, 'NaN'::DOUBLE), (2, NULL), (2, 1.5), (3, NULL)) v(g, x)"
+                    + " GROUP BY g ORDER BY g",
+            "SELECT count(DISTINCT a), count(*), sum(a), count(a), sum(DISTINCT a) FROM t WHERE a > 1000",
+            "SELECT k, count(DISTINCT b), count(*) FROM t WHERE a > 1000 GROUP BY k",
+            "SELECT s, count(DISTINCT g), sum(DISTINCT m), avg(DISTINCT m), sum(m), sum(h), count(*) FROM w"
+                    + " GROUP BY s ORDER BY s",
+            "SELECT k, count(DISTINCT d), min(d), max(a) FROM t GROUP BY k ORDER BY k",
+            "SELECT b, count(DISTINCT b), count(*) FROM t GROUP BY b ORDER BY b",
+            "SELECT k, count(DISTINCT b) AS n FROM t GROUP BY k HAVING count(DISTINCT b) > 1 ORDER BY k",
+            "SELECT t.k, count(DISTINCT u.f), count(*) FROM t JOIN u ON t.a = u.a GROUP BY t.k ORDER BY 1",
+            // DISTINCT does not change min, max and the booleans; the others stay as they are.
+            "SELECT k, min(DISTINCT c), max(DISTINCT b), bool_or(DISTINCT a > 2) FROM t GROUP BY k ORDER BY k",
+            "SELECT k, count(DISTINCT a), count(DISTINCT b), avg(a), string_agg(DISTINCT b, ',' ORDER BY b)"
+                    + " FROM t GROUP BY k ORDER BY k",
             "SELECT b, list(a ORDER BY a) FILTER (WHERE a > 1) AS l, string_agg(b, ',' ORDER BY a)"
                     + " FILTER (WHERE a IS NOT NULL) AS s FROM t GROUP BY b ORDER BY b",
             "SELECT count(*) FILTER (WHERE false) AS n, sum(a) FILTER (WHERE false) AS s, list(a) FILTER (WHERE false)"

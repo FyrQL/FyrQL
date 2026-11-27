@@ -517,6 +517,23 @@ class TypeRoundTripTest {
         }
     }
 
+    @Test
+    void aDistinctCountInTwoStepsHasTheMetadataOfACount() throws Exception {
+        String from = " FROM (VALUES (1, 'a'), (1, 'b'), (1, 'a'), (2, NULL)) v(g, x) GROUP BY g ORDER BY g";
+        try (Statement other = c.createStatement();
+                ResultSet distinct = s.executeQuery("SELECT g, count(*) AS n, count(DISTINCT x) AS d" + from);
+                ResultSet plain = other.executeQuery("SELECT g, count(*) AS n, count(x) AS d" + from)) {
+            ResultSetMetaData a = distinct.getMetaData();
+            ResultSetMetaData b = plain.getMetaData();
+            for (int i = 1; i <= 3; i++) {
+                assertEquals(b.getColumnLabel(i), a.getColumnLabel(i));
+                assertEquals(b.getColumnType(i), a.getColumnType(i));
+                assertEquals(b.isNullable(i), a.isNullable(i), b.getColumnLabel(i));
+            }
+            assertEquals(List.of(List.of(1, 3L, 2L), List.of(2, 1L, 0L)), rows(distinct));
+        }
+    }
+
     /** Returns the rows of a result set, each as a list of its values. */
     private static List<List<Object>> rows(ResultSet rs) throws SQLException {
         List<List<Object>> rows = new ArrayList<>();

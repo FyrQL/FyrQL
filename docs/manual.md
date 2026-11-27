@@ -2,7 +2,7 @@
 
 # FyrQL manual
 
-This manual describes FyrQL 0.22.5 in full: its Java API and settings, the connectors and
+This manual describes FyrQL 0.24.0 in full: its Java API and settings, the connectors and
 what they push down, writing and loading, views, the configuration file, the JDBC
 driver, Arrow, the Flight SQL server, the SQL it takes and where it differs from DuckDB,
 how it runs queries and how to observe them, with measurements. The [PostgreSQL wire protocol
@@ -2480,7 +2480,7 @@ yet weigh such orders by their costs.
 
 With the module `fyrql-codegen` on the class path, the engine compiles expressions,
 filters, the keys of joins and aggregations, and whole pipelines into Java bytecode with
-[Janino](https://github.com/janino-lts/janino) (janino-lts 3.1.20). The JAR of the module
+[Janino](https://github.com/janino-lts/janino) (janino-lts 3.1.21). The JAR of the module
 carries Janino renamed to `net.fyrql.internal.janino`, so that an application may use a
 Janino of its own. Without the module everything runs in the interpreter; the results are
 the same either way, which the tests check for every random query, and so is whether a
@@ -2658,6 +2658,16 @@ the rows of its workers:
   the order of their first rows, as on one thread. Other aggregates, such as
   `string_agg`, `list` or `first`, read the rows in the order of the splits on the
   thread of the query.
+- `count`, `sum` and `avg` with `DISTINCT` of one and the same column `x` group in two
+  steps: first by the keys and `x`, as above, then these groups by the keys, so that
+  each distinct value counts once. Beside them, an aggregation may have `count(*)`,
+  `count`, `sum`, and `min` and `max` of other than floating point numbers, intervals and
+  nested values; `min`, `max`, `bool_and` and `bool_or` ignore their `DISTINCT`, which
+  does not change their results. `SELECT region, count(*), count(DISTINCT customer)
+  FROM orders GROUP BY region` thus runs on all threads, in the memory budget and
+  spilling; `DISTINCT` of two different columns, or beside `avg` without `DISTINCT` or
+  `string_agg`, keeps the values it has seen per group on the thread of the query, also
+  in the budget.
 - A sort and a window keep the rows of the workers in the order of the splits; the sort
   sorts runs on several threads and merges them, stably, and the window computes its
   partitions on several threads, in ranges of at least 4,096 rows.
@@ -2781,7 +2791,9 @@ in the JDBC driver and `RESOURCE_EXHAUSTED` in the Flight SQL server.
   hash, down to 65,536 partitions. The groups come in the order of their first rows,
   with the keys of these rows, as in memory, for every aggregate function, also with
   `DISTINCT` and `ORDER BY`. An aggregation without keys does not spill; its one group
-  must fit.
+  must fit, with the values an aggregate with `DISTINCT` has seen, about 100 bytes each.
+  Where `DISTINCT` groups in two steps (see [Parallel execution](#parallel-execution)),
+  the first step has the distinct values as keys and spills.
 - A **window** sorts its rows as a sort does and computes whole partitions as they come;
   a partition must fit with the results of its calls, so that a window without
   `PARTITION BY` does not spill. An aggregate over the frame of each row holds a result

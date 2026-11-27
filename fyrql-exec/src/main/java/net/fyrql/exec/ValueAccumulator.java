@@ -45,13 +45,19 @@ import java.util.function.LongConsumer;
  * quantiles keep their values in {@link Quantiles}, {@code mode} counts
  * each distinct value, in the order in which they come.
  * {@code DISTINCT} skips the values, or pairs of values,
- * seen before; an aggregate with an {@code ORDER BY} keeps its values with
+ * seen before, which it keeps in the budget; an aggregate with an {@code ORDER BY} keeps its values with
  * their sort keys and accumulates them in that order at the end, with a
  * stable sort.
  */
 final class ValueAccumulator {
 
     private static final long BYTES_PER_VALUE = 32;
+    /**
+     * The bytes of an entry of the values seen by a {@code DISTINCT}
+     * aggregate without the values themselves: the key, its array, the node
+     * of the set and its share of the table.
+     */
+    private static final long BYTES_PER_SEEN = 96;
 
     private final AggregateCall call;
     private final Schema input;
@@ -62,6 +68,8 @@ final class ValueAccumulator {
     private final DataType secondType;
     private final DataType resultType;
     private final Set<RowKey> seen;
+    /** The bytes reserved for the entries of {@link #seen}. */
+    private long seenBytes;
     /** The values with their sort keys, for an ordered aggregate; {@code null} otherwise. */
     private final List<Object[]> ordered;
     private long count;
@@ -202,9 +210,14 @@ final class ValueAccumulator {
         }
         Object value = v.get(row);
         Object second = s == null ? null : s.get(row);
-        if (seen != null && !seen.add(new RowKey(s == null ? new Object[] {Keys.canonical(value)}
-                : new Object[] {Keys.canonical(value), Keys.canonical(second)}))) {
-            return;
+        if (seen != null) {
+            if (!seen.add(new RowKey(s == null ? new Object[] {Keys.canonical(value)}
+                    : new Object[] {Keys.canonical(value), Keys.canonical(second)}))) {
+                return;
+            }
+            long bytes = BYTES_PER_SEEN + valueBytes(value) + (s == null ? 0 : valueBytes(second));
+            reserve.accept(bytes);
+            seenBytes += bytes;
         }
         if (ordered == null) {
             accept(value, second);
@@ -373,13 +386,14 @@ final class ValueAccumulator {
                 || ordered != null && !ordered.isEmpty()) {
             throw new IllegalStateException("The accumulator of " + call.name() + " has rows already");
         }
-        long kept = (other.seen == null ? 0 : other.seen.size()) + (other.ordered == null ? 0 : other.ordered.size())
+        long kept = (other.ordered == null ? 0 : other.ordered.size())
                 + (other.values == null ? 0 : other.values.size())
                 + (other.quantiles == null ? 0 : other.quantiles.size())
                 + (other.frequencies == null ? 0 : other.frequencies.size());
-        if (kept > 0) {
-            reserve.accept(BYTES_PER_VALUE * kept);
+        if (kept > 0 || other.seenBytes > 0) {
+            reserve.accept(BYTES_PER_VALUE * kept + other.seenBytes);
         }
+        seenBytes = other.seenBytes;
         count = other.count;
         longSum = other.longSum;
         monthSum = other.monthSum;
@@ -410,6 +424,20 @@ final class ValueAccumulator {
         if (ordered != null) {
             ordered.addAll(other.ordered);
         }
+    }
+
+    /**
+     * Returns the bytes of a value that an entry of {@link #seen} holds
+     * besides {@link #BYTES_PER_SEEN}: the length of a text or of bytes and
+     * their objects, nothing for the other values, whose boxes the entry
+     * covers.
+     */
+    private static long valueBytes(Object value) {
+        return switch (value) {
+            case String s -> 40L + s.length();
+            case byte[] b -> 16L + b.length;
+            case null, default -> 0;
+        };
     }
 
     /** Returns the value of the aggregate; once for an ordered aggregate. */

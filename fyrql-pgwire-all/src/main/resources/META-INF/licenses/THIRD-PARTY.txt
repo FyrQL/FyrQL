@@ -27,7 +27,7 @@ net.fyrql.internal:
   https://github.com/osiegmar/FastCSV
   MIT License, see fastcsv-LICENSE.txt.
 
-- Janino 3.1.20 of janino-lts (janino, commons-compiler), which compiles
+- Janino 3.1.21 of janino-lts (janino, commons-compiler), which compiles
   expressions
   https://github.com/janino-lts/janino
   BSD 3-Clause License, see janino-LICENSE.txt.

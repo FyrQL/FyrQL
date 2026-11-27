@@ -425,4 +425,24 @@ class OperatorTest {
         assertEquals(4, executor(enough).rows(join).size());
         assertEquals(0, enough.used());
     }
+
+    @Test
+    void theValuesSeenByDistinctAggregatesCountInTheBudget() {
+        List<Object[]> many = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) {
+            many.add(new Object[] {i, "c" + i});
+        }
+        PlanNode.Scan c = table("customers", CUSTOMERS, many, 100);
+        // Two arguments, so that the aggregation keeps the values it has seen; without keys, it never spills.
+        PlanNode distinct = new PlanNode.Aggregate(c, List.of(), List.of(
+                new AggregateCall(AggregateFunction.COUNT, 0, true, "ids"),
+                new AggregateCall(AggregateFunction.COUNT, 1, true, "names")));
+        long batches = tables.get(c.table()).stream().mapToLong(Batches::estimateBytes).sum();
+        QueryException e = assertThrows(QueryException.class,
+                () -> executor(new MemoryBudget(2 * batches + 50_000)).rows(distinct));
+        assertTrue(e.getMessage().contains("Memory budget"), e::getMessage);
+        MemoryBudget enough = new MemoryBudget(2 * batches + 1_000_000);
+        assertEquals(List.of(List.of(1000L, 1000L)), rows(executor(enough).rows(distinct)));
+        assertEquals(0, enough.used());
+    }
 }

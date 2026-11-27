@@ -34,7 +34,9 @@ import java.util.function.ToDoubleFunction;
  * joins tables of one source only goes to that source if it runs it as a
  * whole ({@link JoinPushdown}), and the connector of a scan takes over
  * what it can of the filter, aggregation, sort and limit above it
- * ({@link ScanPushdown}). The output of the plan keeps its columns and
+ * ({@link ScanPushdown}); last, the aggregates with {@code DISTINCT} that
+ * the engine runs are grouped in two steps where they can, so that they
+ * run on all threads ({@link DistinctAggregation}). The output of the plan keeps its columns and
  * types; the rows are the same with and without the rewrite.
  */
 public final class Optimizer {
@@ -140,6 +142,20 @@ public final class Optimizer {
         }
         if (options.pushdown()) {
             result = ScanPushdown.push(result, connectors);
+        }
+        PlanNode split = DistinctAggregation.split(result);
+        if (split != result) {
+            // The steps of the split meet the rules before as every plan does, so that a second pass changes nothing.
+            result = split;
+            if (options.pushPredicates()) {
+                result = PredicatePushdown.push(result);
+            }
+            if (options.pruneColumns()) {
+                result = ColumnPruning.prune(result, options.pruneFields() ? connectors : null);
+            }
+            if (options.pushdown()) {
+                result = ScanPushdown.push(result, connectors);
+            }
         }
         // The scans of common tables estimate their rows from the definitions as they are now.
         return Plans.linkCommonTables(result);

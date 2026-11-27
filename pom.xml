@@ -17,7 +17,7 @@
 
 	<groupId>io.github.fyrql</groupId>
 	<artifactId>fyrql</artifactId>
-	<version>0.23.5</version>
+	<version>0.24.0</version>
 	<packaging>pom</packaging>
 
 	<name>FyrQL</name>
@@ -112,7 +112,7 @@
 		-->
 		<poi.version>5.5.1</poi.version>
 		<!-- janino-lts: the latest release on Maven Central; every release of FyrQL names a fixed version. -->
-		<janino.version>3.1.20</janino.version>
+		<janino.version>3.1.21</janino.version>
 		<!-- The test oracle; only ever a test dependency. -->
 		<duckdb.version>1.5.6.0</duckdb.version>
 		<!-- JDBC drivers of the databases the JDBC connector is tested against; only ever test dependencies. -->
