@@ -74,7 +74,7 @@ class MySqlConnectorTest {
         Schema schema = connector.catalog().schema(TableRef.of("my", "odd"));
         assertEquals(List.of(DataType.INTEGER, DataType.BOOLEAN, DataType.BOOLEAN, DataType.BLOB, DataType.SMALLINT,
                 DataType.BIGINT, DataType.HUGEINT, DataType.INTEGER, DataType.decimal(10, 2), DataType.FLOAT,
-                DataType.DOUBLE, DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR, DataType.BLOB,
+                DataType.DOUBLE, DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR, DataType.JSON, DataType.BLOB,
                 DataType.DATE, DataType.TIMESTAMP, DataType.TIMESTAMPTZ, DataType.TIME), schema.types());
         assertFalse(schema.fields().get(0).nullable());
         try (FyrQL engine = FyrQL.builder().register(connector).build()) {
