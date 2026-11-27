@@ -46,10 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Reads JSON files with {@code read_json} and file names in {@code FROM},
  * and DuckDB reads the same files with its own {@code read_json}: the
- * inferred columns and the rows must agree. DuckDB's type {@code JSON} is
- * FyrQL's {@code VARCHAR} of raw JSON text, and its {@code TIME} a
- * {@code VARCHAR}; the comparison maps the names of these types. JSON is
- * written with single quotes for readability.
+ * inferred columns and the rows must agree. JSON is written with single
+ * quotes for readability.
  */
 class JsonDifferentialTest {
 
@@ -208,15 +206,14 @@ class JsonDifferentialTest {
         return String.join(", ", columns);
     }
 
-    /** The columns DuckDB gives a query, from DESCRIBE, with JSON and TIME named as in FyrQL. */
+    /** The columns DuckDB gives a query, from DESCRIBE. */
     private static String describe(DuckDbReference duckdb, String sql) throws SQLException {
         List<String> columns = new ArrayList<>();
         try (Statement s = duckdb.connection().createStatement(); ResultSet rs = s.executeQuery("DESCRIBE " + sql)) {
             while (rs.next()) {
                 // Both quote a field name that is a keyword, such as "name", in a type; only DuckDB quotes one
                 // such as "day" in the name of an expression, as in count("day").
-                String type = rs.getString("column_type").replace("JSON", "VARCHAR");
-                columns.add(rs.getString("column_name").replace("\"", "") + " " + type);
+                columns.add(rs.getString("column_name").replace("\"", "") + " " + rs.getString("column_type"));
             }
         }
         return String.join(", ", columns);

@@ -31,6 +31,7 @@ import net.fyrql.sql.ast.SqlExpr.LiteralKind;
 import net.fyrql.sql.ast.SqlExpr.UnaryOp;
 import net.fyrql.sql.ast.SqlPrinter;
 import net.fyrql.sql.ast.WindowSpec;
+import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Alias;
 import net.sf.jsqlparser.expression.AllValue;
 import net.sf.jsqlparser.expression.AnalyticExpression;
@@ -53,6 +54,9 @@ import net.sf.jsqlparser.expression.IntervalExpression;
 import net.sf.jsqlparser.expression.JdbcNamedParameter;
 import net.sf.jsqlparser.expression.JdbcParameter;
 import net.sf.jsqlparser.expression.JsonExpression;
+import net.sf.jsqlparser.expression.JsonFunction;
+import net.sf.jsqlparser.expression.JsonFunctionExpression;
+import net.sf.jsqlparser.expression.JsonKeyValuePair;
 import net.sf.jsqlparser.expression.LambdaExpression;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.MapExpression;
@@ -80,6 +84,7 @@ import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
+import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ExistsExpression;
 import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
@@ -99,6 +104,7 @@ import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionLi
 import net.sf.jsqlparser.expression.operators.relational.RegExpMatchOperator;
 import net.sf.jsqlparser.expression.operators.relational.RegExpMatchOperatorType;
 import net.sf.jsqlparser.parser.ASTNodeAccess;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.parser.Token;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
@@ -1444,8 +1450,14 @@ final class JSqlParserAdapter {
             }
             return result;
         }
-        if (e instanceof LambdaExpression) {
-            throw unsupported("lambda functions", e);
+        if (e instanceof JsonExpression j) {
+            return json(j, position);
+        }
+        if (e instanceof JsonFunction f) {
+            return jsonFunction(f, position);
+        }
+        if (e instanceof LambdaExpression l) {
+            return lambda(l, position);
         }
         if (e instanceof AllColumns) {
             throw unsupported("* here", e);
@@ -1581,7 +1593,153 @@ final class JSqlParserAdapter {
         return expr(e);
     }
 
+    /**
+     * {@code j -> p}, {@code j ->> p}, {@code j #> p} and {@code j #>> p}.
+     * JSqlParser reads the path as an expression up to its end, so that
+     * {@code j ->> 'a' || 'x'} reads as {@code j ->> ('a' || 'x')}, a chain
+     * {@code j -> 'a' -> 'b'} as {@code j -> ('a' -> 'b')} and, when it
+     * parses complex expressions, {@code j ->> 'a' = 'x'} as
+     * {@code j ->> ('a' = 'x')}. As in DuckDB and PostgreSQL, the arrows bind
+     * as tightly as {@code ||}, from the left, more tightly than comparisons,
+     * {@code LIKE}, {@code IN}, {@code BETWEEN}, {@code IS} and the logical
+     * operators, and less tightly than arithmetic and {@code ::}; the path is
+     * split up accordingly.
+     */
+    private SqlExpr json(JsonExpression j, Position position) {
+        Expression grouped = j.getExpression();
+        for (Map.Entry<Expression, String> step : j.getIdentList()) {
+            grouped = regroup(grouped, step.getValue(), step.getKey());
+        }
+        if (!(grouped instanceof JsonExpression arrow)) {
+            return expr(grouped);
+        }
+        String symbol = arrow.getIdent(0).getValue();
+        BinaryOp op = switch (symbol) {
+            case "->" -> BinaryOp.ARROW;
+            case "->>" -> BinaryOp.LONG_ARROW;
+            case "#>" -> BinaryOp.PATH_ARROW;
+            case "#>>" -> BinaryOp.LONG_PATH_ARROW;
+            default -> throw unsupported("the operator " + symbol, j);
+        };
+        return new SqlExpr.Binary(op, expr(arrow.getExpression()), expr(arrow.getIdent(0).getKey()), position);
+    }
+
+    /**
+     * {@code json_object(...)}, {@code json_array(...)} and
+     * {@code json_exists(...)}, which JSqlParser reads as the functions of
+     * SQL/JSON, as the functions of DuckDB of their names.
+     */
+    private SqlExpr jsonFunction(JsonFunction f, Position position) {
+        reject(f.getOnNullType(), "ON NULL in a JSON function", f);
+        reject(f.getUniqueKeysType(), "UNIQUE KEYS in a JSON function", f);
+        reject(f.getReturningType(), "RETURNING in a JSON function", f);
+        reject(f.isStrict(), "STRICT in a JSON function", f);
+        List<SqlExpr> arguments = new ArrayList<>();
+        String name;
+        switch (f.getType()) {
+            case OBJECT, POSTGRES_OBJECT, MYSQL_OBJECT -> {
+                name = "json_object";
+                for (JsonKeyValuePair pair : f.getKeyValuePairs()) {
+                    reject(pair.isUsingFormatJson(), "FORMAT JSON", f);
+                    arguments.add(pair.getKey() instanceof Expression key ? expr(key) : jsonKey(pair.getKey(), f,
+                            position));
+                    if (pair.getValue() != null) {
+                        arguments.add(expr((Expression) pair.getValue()));
+                    }
+                }
+            }
+            case ARRAY -> {
+                name = "json_array";
+                for (JsonFunctionExpression x : f.getExpressions()) {
+                    reject(x.isUsingFormatJson(), "FORMAT JSON", f);
+                    arguments.add(expr(x.getExpression()));
+                }
+            }
+            case EXISTS -> {
+                name = "json_exists";
+                reject(!f.getPassingExpressions().isEmpty(), "PASSING in a JSON function", f);
+                arguments.add(expr(f.getInputExpression().getExpression()));
+                arguments.add(expr(f.getJsonPathExpression()));
+            }
+            default -> throw unsupported("the function JSON_" + f.getType(), f);
+        }
+        return new SqlExpr.FunctionCall(name, arguments, position);
+    }
+
+    /** A key of {@code json_object}, which JSqlParser keeps as the text of a string or a name. */
+    private SqlExpr jsonKey(Object key, JsonFunction f, Position position) {
+        String text = String.valueOf(key);
+        if (text.startsWith("'")) {
+            return new SqlExpr.Literal(LiteralKind.STRING, stringValue(text, f), position);
+        }
+        return new SqlExpr.Identifier(List.of(text), position);
+    }
+
+    /**
+     * JSqlParser reads {@code (x) -> y} as a lambda, whose parameter is the
+     * text of {@code x}; with one parameter it is the JSON arrow from the
+     * value in parentheses, which is read again from that text. Lambdas are
+     * not supported.
+     */
+    private SqlExpr lambda(LambdaExpression l, Position position) {
+        if (l.getIdentifiers().size() != 1) {
+            throw unsupported("lambda functions", l);
+        }
+        Expression base;
+        try {
+            base = CCJSqlParserUtil.parseExpression(l.getIdentifiers().get(0));
+        } catch (JSQLParserException e) {
+            throw unsupported("lambda functions", l);
+        }
+        JsonExpression arrow = new JsonExpression(base);
+        arrow.addIdent(l.getExpression(), "->");
+        return json(arrow, position);
+    }
+
+    /** The arrow from a value along a path, with what binds less tightly than the arrow taken out of the path. */
+    private static Expression regroup(Expression base, String operator, Expression path) {
+        if (path instanceof JsonExpression chain) {
+            Expression grouped = regroup(base, operator, chain.getExpression());
+            for (Map.Entry<Expression, String> step : chain.getIdentList()) {
+                grouped = regroup(grouped, step.getValue(), step.getKey());
+            }
+            return grouped;
+        }
+        if (path instanceof Concat || path instanceof ComparisonOperator || path instanceof AndExpression
+                || path instanceof OrExpression || path instanceof LikeExpression || path instanceof RegExpMatchOperator
+                || path instanceof IsDistinctExpression) {
+            BinaryExpression b = (BinaryExpression) path;
+            b.setLeftExpression(regroup(base, operator, b.getLeftExpression()));
+            return b;
+        }
+        if (path instanceof IsNullExpression n) {
+            n.setLeftExpression(regroup(base, operator, n.getLeftExpression()));
+            return n;
+        }
+        if (path instanceof IsBooleanExpression n) {
+            n.setLeftExpression(regroup(base, operator, n.getLeftExpression()));
+            return n;
+        }
+        if (path instanceof InExpression in) {
+            in.setLeftExpression(regroup(base, operator, in.getLeftExpression()));
+            return in;
+        }
+        if (path instanceof Between between) {
+            between.setLeftExpression(regroup(base, operator, between.getLeftExpression()));
+            return between;
+        }
+        JsonExpression arrow = new JsonExpression(base);
+        arrow.addIdent(path, operator);
+        return arrow;
+    }
+
     private SqlExpr binary(BinaryExpression b, Position position) {
+        if (b instanceof Concat && b.getRightExpression() instanceof JsonExpression j) {
+            // x || j ->> p is (x || j) ->> p: the two operators bind alike, from the left.
+            JsonExpression moved = new JsonExpression(new Concat(b.getLeftExpression(), j.getExpression()));
+            moved.addAllIdents(j.getIdentList());
+            return json(moved, position);
+        }
         if (b instanceof OldOracleJoinBinaryExpression o) {
             reject(o.getOldOracleJoinSyntax() != 0, "(+)", b);
             reject(o.getOraclePriorPosition() != 0, "PRIOR", b);

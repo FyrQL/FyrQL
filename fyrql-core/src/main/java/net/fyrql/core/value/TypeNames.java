@@ -60,7 +60,7 @@ public final class TypeNames {
             Map.entry("TIMESTAMP WITH TIME ZONE", DataType.TIMESTAMPTZ),
             Map.entry("TIME", DataType.TIME), Map.entry("TIME WITHOUT TIME ZONE", DataType.TIME),
             Map.entry("INTERVAL", DataType.INTERVAL),
-            Map.entry("UUID", DataType.UUID), Map.entry("GUID", DataType.UUID));
+            Map.entry("UUID", DataType.UUID), Map.entry("GUID", DataType.UUID), Map.entry("JSON", DataType.JSON));
 
     private static final List<String> STRINGS = List.of("VARCHAR", "CHAR", "BPCHAR", "TEXT", "STRING", "NVARCHAR",
             "CHARACTER", "CHARACTER VARYING");

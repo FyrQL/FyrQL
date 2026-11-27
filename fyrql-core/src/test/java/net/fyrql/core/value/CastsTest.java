@@ -256,4 +256,110 @@ class CastsTest {
         assertFalse(Casts.allowed(ints, strings));
         assertTrue(Casts.allowed(ints, DataType.VARCHAR));
     }
+
+    @Test
+    void toJsonChecksTextAndWritesOtherValues() {
+        assertEquals(" {\"a\" : 1} ", Casts.cast(" {\"a\" : 1} ", DataType.VARCHAR, DataType.JSON));
+        assertEquals("Malformed JSON at byte 0 of input: unexpected character.  Input: \"abc\"",
+                assertThrows(ConversionException.class, () -> Casts.cast("abc", DataType.VARCHAR, DataType.JSON))
+                        .getMessage());
+        assertNull(Casts.tryCast("abc", DataType.VARCHAR, DataType.JSON));
+        assertEquals("1.5", Casts.cast(1.5, DataType.DOUBLE, DataType.JSON));
+        assertEquals("true", Casts.cast(true, DataType.BOOLEAN, DataType.JSON));
+        assertEquals("[\"x\",null]", Casts.cast(Arrays.asList("x", null), DataType.listOf(DataType.VARCHAR),
+                DataType.JSON));
+        long micros = Conversions.parseTimestampTz("2026-01-02 03:04:05+00", java.time.ZoneOffset.UTC);
+        assertEquals("\"2026-01-02 04:04:05+01\"", Casts.cast(micros, DataType.TIMESTAMPTZ, DataType.JSON,
+                java.time.ZoneId.of("Europe/Berlin")));
+        assertTrue(Casts.needsZone(DataType.listOf(DataType.TIMESTAMPTZ), DataType.JSON));
+        assertTrue(Casts.allowed(DataType.mapOf(DataType.VARCHAR, DataType.INTEGER), DataType.JSON));
+    }
+
+    @Test
+    void fromJsonAsDuckDb() {
+        assertEquals("\"x\"", Casts.cast("\"x\"", DataType.JSON, DataType.VARCHAR));
+        assertEquals(" [ 1 ] ", Casts.cast(" [ 1 ] ", DataType.JSON, DataType.VARCHAR));
+        assertNull(Casts.cast("null", DataType.JSON, DataType.INTEGER));
+        assertEquals(1, fromJson("1", DataType.INTEGER));
+        assertEquals(7, fromJson("\"7\"", DataType.INTEGER));
+        assertEquals(1, fromJson("\" 1 \"", DataType.INTEGER));
+        assertEquals(1, fromJson("true", DataType.INTEGER));
+        assertEquals(2, fromJson("1.5", DataType.INTEGER));
+        assertEquals(2, fromJson("2.5", DataType.INTEGER));
+        assertEquals(4, fromJson("3.5", DataType.INTEGER));
+        assertEquals(-2, fromJson("-2.5", DataType.INTEGER));
+        assertEquals(2L, fromJson("1.5", DataType.BIGINT));
+        assertEquals(1.5, fromJson("1.5", DataType.DOUBLE));
+        assertEquals(1.0, fromJson("\"1\"", DataType.DOUBLE));
+        assertEquals(0.0, fromJson("false", DataType.DOUBLE));
+        assertEquals(Double.POSITIVE_INFINITY, fromJson("1e400", DataType.DOUBLE));
+        assertEquals(new BigDecimal("1.3"), fromJson("1.25", DataType.decimal(3, 1)));
+        assertEquals(new BigDecimal("1.4"), fromJson("1.35", DataType.decimal(3, 1)));
+        assertEquals(new BigDecimal("1.5"), fromJson("\"1.5\"", DataType.decimal(3, 1)));
+        assertEquals(new BigDecimal("1.0"), fromJson("true", DataType.decimal(3, 1)));
+        assertEquals(new BigInteger("12345678901234567890"), fromJson("12345678901234567890", DataType.HUGEINT));
+        for (String yes : List.of("\"yes\"", "\"t\"", "2", "0.5", "true")) {
+            assertEquals(true, fromJson(yes, DataType.BOOLEAN), yes);
+        }
+        assertEquals(Conversions.parseDate("2026-01-02"), fromJson("\"2026-01-02\"", DataType.DATE));
+        assertEquals(Conversions.parseTimestamp("2026-01-02"), fromJson("\"2026-01-02\"", DataType.TIMESTAMP));
+        assertEquals(Interval.ofDays(1), fromJson("\"1 day\"", DataType.INTERVAL));
+        assertEquals(new java.util.UUID(0, 1), fromJson("\"00000000-0000-0000-0000-000000000001\"", DataType.UUID));
+        assertArrayEquals(new byte[] {'\\', 'x', '0', '1'}, (byte[]) fromJson("\"\\\\x01\"", DataType.BLOB));
+        assertArrayEquals("{\"a\":1}".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                (byte[]) fromJson("{\"a\":1}", DataType.BLOB));
+        assertThrows(ConversionException.class, () -> fromJson("1", DataType.DATE));
+    }
+
+    @Test
+    void fromJsonFailsAsDuckDb() {
+        Map<String, DataType> failing = new LinkedHashMap<>();
+        failing.put("\"x\"", DataType.INTEGER);
+        failing.put("[1]", DataType.INTEGER);
+        failing.put("300", DataType.TINYINT);
+        failing.put("12345678901234567890", DataType.BIGINT);
+        failing.put("\"1.5\"", DataType.INTEGER);
+        failing.forEach((json, type) -> {
+            assertEquals("Failed to cast value to numerical: " + json, assertThrows(ConversionException.class,
+                    () -> fromJson(json, type)).getMessage(), json);
+            assertNull(Casts.tryCast(json, DataType.JSON, type), json);
+        });
+        assertEquals("Failed to cast value to numerical: [1]",
+                assertThrows(ConversionException.class, () -> fromJson("[1]", DataType.BOOLEAN)).getMessage());
+        assertEquals("Failed to cast value to numerical: \"x\"",
+                assertThrows(ConversionException.class, () -> fromJson("\"x\"", DataType.BOOLEAN)).getMessage());
+        assertEquals("Failed to cast value to decimal: \"x\"",
+                assertThrows(ConversionException.class, () -> fromJson("\"x\"", DataType.decimal(3, 1))).getMessage());
+        assertEquals("Failed to cast value to numerical: {\"a b\":2,\"a\":{\"x\":1}}",
+                assertThrows(ConversionException.class, () -> fromJson("{\"a b\": 2, \"a\": {\"x\": 1}}",
+                        DataType.INTEGER)).getMessage());
+        assertEquals("Failed to cast value to numerical: {\"a\":1,\"b\":[1,2,{\"c\":\"x\"}],\"s\":\"hé\",\"n\":null,"
+                + "\"t\":...", assertThrows(ConversionException.class, () -> fromJson("{\"a\": 1, \"b\": [1, 2, "
+                + "{\"c\": \"x\"}], \"s\": \"h\\u00e9\", \"n\": null, \"t\": true, \"f\": 1.5}", DataType.INTEGER))
+                .getMessage());
+    }
+
+    @Test
+    void fromJsonToMapsAsDuckDb() {
+        Map<Object, Object> last = new LinkedHashMap<>();
+        last.put("k", 3);
+        last.put("l", 2);
+        assertEquals(last, fromJson("{\"k\": 1, \"l\": 2, \"k\": 3}", DataType.mapOf(DataType.VARCHAR,
+                DataType.INTEGER)));
+        assertEquals(Map.of(1, 1), fromJson("{\"1\": 1}", DataType.mapOf(DataType.INTEGER, DataType.INTEGER)));
+        Map<Object, Object> json = new LinkedHashMap<>();
+        json.put("a", "1");
+        json.put("b", "[2]");
+        assertEquals(json, fromJson("{\"a\":1, \"b\": [ 2 ]}", DataType.mapOf(DataType.VARCHAR, DataType.JSON)));
+        assertEquals("Failed to cast value to numerical: \"k\". Cannot default to NULL, because map keys cannot be "
+                + "NULL", assertThrows(ConversionException.class, () -> fromJson("{\"k\": 1}",
+                DataType.mapOf(DataType.INTEGER, DataType.INTEGER))).getMessage());
+        assertEquals("Expected OBJECT, but got ARRAY: [1]", assertThrows(ConversionException.class,
+                () -> fromJson("[1]", DataType.mapOf(DataType.VARCHAR, DataType.INTEGER))).getMessage());
+        assertTrue(Casts.allowed(DataType.JSON, DataType.mapOf(DataType.VARCHAR, DataType.INTEGER)));
+    }
+
+    private static Object fromJson(String json, DataType to) {
+        return Casts.cast(json, DataType.JSON, to);
+    }
 }

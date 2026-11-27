@@ -267,7 +267,8 @@ and JDBC write tables; see [Writing](#writing-and-loading).
 - `fyrql-connector-json`: JSON files (`.json`, `.jsonl`, `.ndjson`, also with `.gz`) that
   hold an array of records or a sequence of them. The columns are inferred from a sample
   as DuckDB's `read_json` infers them, a time of day as a `TIME`; objects and arrays become `STRUCT`, `MAP` and `LIST`
-  values, and a field whose values do not unite is `VARCHAR` with the JSON text. A scan
+  values, and a field whose values do not unite, or that holds only `null`s or empty
+  objects or arrays, is `JSON` with the minimized JSON text, as in DuckDB. A scan
   streams the file and skips the values of the columns, and of the fields of structs,
   that it does not need; a file in S3 is read in one part. The table
   functions take `format`, `sample_size`, `ignore_errors`, `map_inference_threshold`,
@@ -412,9 +413,10 @@ and JDBC write tables; see [Writing](#writing-and-loading).
   database runs in the database as one statement, also the semi or anti join of an
   `EXISTS`, `NOT EXISTS` or `IN` over its tables, as `WHERE [NOT] EXISTS (...)`. The
   result is read in parts of the fetch size. A `TIME` is a `TIME`, a timestamp with a
-  time zone a `TIMESTAMPTZ` and PostgreSQL's `interval` an `INTERVAL`; a type FyrQL does
-  not have, such as a time with a time zone, the intervals of other databases, JSON or an
-  array, is read as `VARCHAR`, and PostgreSQL's `numeric` without a precision is
+  time zone a `TIMESTAMPTZ`, PostgreSQL's `interval` an `INTERVAL`, and a `json` or `jsonb`
+  a `JSON`, which a comparison never hands to the database; a type FyrQL does not have,
+  such as a time with a time zone, the intervals of other databases or an array, is read
+  as `VARCHAR`, and PostgreSQL's `numeric` without a precision is
   `DOUBLE`, as in DuckDB. `recordStatements(true)` keeps every statement sent. With `splitRows(n)`, a
   scan of a table of more than `n` rows is read in parts on several threads, see
   [Parallel execution](#parallel-execution).
@@ -750,13 +752,15 @@ such as `[1, NULL]`; a `TIMESTAMPTZ` is written in the time zone of the session,
 the option `timezone`, such as `2024-07-01 14:00:00+02`, in both formats. A JSON file
 holds numbers as numbers, `NaN`
 and `Infinity` as DuckDB writes them, dates, times, timestamps and intervals as strings, a `BLOB` as a string with `\x`
-escapes, structs and maps as objects and lists as arrays. Neither keeps the types: read
+escapes, structs and maps as objects, lists as arrays and a `JSON` value as its minimized
+text. Neither keeps the types: read
 back, the types are inferred anew, so that a `TINYINT` comes back as a `BIGINT` and a
 `DECIMAL` from a CSV file as a `DOUBLE`, and DuckDB reads a number with a fraction from
 JSON as a `DOUBLE`. A Parquet file holds the types that DuckDB's `read_parquet` reads
 back as they were, nested ones to any depth, with a `TIMESTAMP` in microseconds not
 adjusted to UTC, a `TIMESTAMPTZ` in microseconds adjusted to UTC, a `TIME` in
-microseconds and a `UUID` of the logical type `UUID`, except for `HUGEINT`, which it
+microseconds, a `UUID` of the logical type `UUID` and a `JSON` of the logical type `JSON`,
+except for `HUGEINT`, which it
 holds as a `DECIMAL(38,0)`: a value of 39 digits fails with the name of its column, where
 DuckDB writes a `HUGEINT` as a `DOUBLE`. An `INTERVAL` is held as DuckDB holds it, in
 twelve bytes of months, days and milliseconds, so that a part of a millisecond is lost
@@ -1445,6 +1449,7 @@ DuckDB writes it, such as `[1, NULL]` or `{'a': 1}`:
 | `TIMESTAMPTZ` | `TIMESTAMP_WITH_TIMEZONE` | `java.time.OffsetDateTime` |
 | `INTERVAL` | `OTHER` | `net.fyrql.core.value.Interval` |
 | `UUID` | `OTHER` | `java.util.UUID` |
+| `JSON` | `VARCHAR` | `String`, the JSON text |
 | `T[]` | `ARRAY` | `java.sql.Array` |
 | `STRUCT(...)` | `STRUCT` | `java.sql.Struct` |
 | `MAP(K, V)` | `OTHER` | `java.util.Map` |
@@ -1546,6 +1551,7 @@ The types map as follows:
 | `TIMESTAMPTZ` | `Timestamp(MICROSECOND, "UTC")` |
 | `INTERVAL` | `Interval(MONTH_DAY_NANO)` |
 | `UUID` | the extension type `arrow.uuid` over `FixedSizeBinary(16)` |
+| `JSON` | `Utf8`, marked with the field metadata `ARROW:extension:name=arrow.json` |
 | `T[]` | `List` with the element `item` |
 | `STRUCT(...)` | `Struct` |
 | `MAP(K, V)` | `Map` with the entries `key` and `value` |
@@ -1896,7 +1902,7 @@ queries](#observing-queries), and `SET`, `RESET`, `SHOW` and
 - Types: `BOOLEAN`, `TINYINT`, `SMALLINT`, `INTEGER`, `BIGINT`, `HUGEINT`, `FLOAT`,
   `DOUBLE`, `DECIMAL(p,s)`, `VARCHAR`, `DATE`, `TIME`, `TIMESTAMP`,
   `TIMESTAMP WITH TIME ZONE` (or `TIMESTAMPTZ`), `INTERVAL` (see
-  [Time zone](#time-zone)), and nested to any depth
+  [Time zone](#time-zone)), `JSON` (see below), and nested to any depth
   `T[]`, `STRUCT(name T, ...)` and `MAP(K, V)`. Literals are typed as in DuckDB, and a
   bare `NULL` or a string literal takes the type of its context.
 - Nested values: lists `[1, 2]` (or `ARRAY[1, 2]`), structs `{'a': 1, 'b': 'x'}` (or
@@ -1908,6 +1914,26 @@ queries](#observing-queries), and `SET`, `RESET`, `SHOW` and
   compare, sort, group and cast element by element; two structs unite and cast by the
   names of their fields, so `CASE WHEN c THEN {'a': 1} ELSE {'b': 2} END` is a
   `STRUCT(b INTEGER, a INTEGER)`.
+- JSON: a `JSON` value is JSON text, which a cast from `VARCHAR` checks and keeps as it
+  is, as DuckDB reads it: also with a comma before `]` or `}` and with `NaN` and
+  `Infinity`; text that is not JSON fails with DuckDB's message, such as `Malformed JSON
+  at byte 0 of input: unexpected character.`. Any value casts to `JSON` as `to_json`
+  writes it, and `JSON` casts to `VARCHAR` as its text, to a number, a boolean, a date or
+  another scalar from a number, a string or a boolean, and to `T[]`, `STRUCT(...)` and
+  `MAP(K, V)` from arrays and objects, whose keys must be the fields of the struct.
+  `j -> path` gives the value at a path as `JSON`, `j ->> path` as text, a string without
+  its quotes; a path is a key, `$.a.b`, `$."a b"`, `$[0]` or `$[#-1]` (from the end), a
+  JSON Pointer `/a/0`, a number, or a list of paths, which gives a list; a path that leads
+  nowhere gives `NULL`. `j #> '{a,0}'` and `j #>> '{a,0}'` take a constant text array of
+  PostgreSQL as the path. The arrows bind as `||` does, more tightly than comparisons, so
+  that `j ->> 'a' = 'x'` compares the text. Functions: `json_extract` (alias
+  `json_extract_path`), `json_extract_string` (`json_extract_path_text`), `json_exists`,
+  `json_type`, `json_valid`, `json_array_length`, `json_keys`, `json(x)` (the minimized
+  text), `to_json` (alias `json_quote`; `array_to_json` of a list, `row_to_json` of a
+  struct), `json_object` and `json_array`; they take `VARCHAR` as JSON text and any other
+  value cast to `JSON`. `JSON` compares, sorts and groups as its text; a
+  `VARCHAR` compared with it, or united with it in `UNION`, `COALESCE` or `CASE`, must be
+  JSON; a function of text, such as `length` or `upper`, takes `JSON` as its text.
 - `unnest`: in the select list, `SELECT id, unnest(tags) FROM t` repeats each row once
   per element of its list, also inside an expression or over an aggregate, as in
   `unnest(list(x)) + 1`; a row whose list is empty or `NULL` is left out. An item
@@ -2213,6 +2239,14 @@ here; the random tests explain such differences by a ledger of their own, see
 - A cast of a map whose keys become equal, such as `'1'` and `'01'` to `INTEGER`, fails;
   DuckDB keeps both keys.
 - A `MAP(K, V)` type cannot be written in a `CAST`, since the parser does not read it.
+- `JSON` goes through the JDBC driver as `VARCHAR`, of the type name `JSON`, as a `String`;
+  DuckDB's driver gives `OTHER` and a class of its own. `json_array_length` is a `BIGINT`,
+  DuckDB's a `UBIGINT`.
+- `j -> 'a' = 'x'` and `j -> 'a' || 'x'` read `j -> 'a'` first, as PostgreSQL does; DuckDB
+  takes the arrow for that of a lambda, which binds last, so that the first fails and the
+  second gives `NULL`. `#>` and `#>>` are those of PostgreSQL, which DuckDB does not have.
+- A JSON path does not take wildcards, as in `$[*]`, `$.*` and `$..a`, and `j['a']` and
+  `j.a` are no paths.
 
 ### Window functions
 
@@ -3150,6 +3184,7 @@ internal: `FyrQL.catalog()`, `JdbcConnector.sql()` and `JdbcDialect.sql()`.
 | `net.fyrql.core.expr` | SPI | `ScalarOps` (internal) |
 | `net.fyrql.core.value` | Internal | `Interval` (SPI) |
 | `net.fyrql.core.function` | Internal | `FunctionRegistry`, `ScalarFunction` (API) |
+| `net.fyrql.core.json` | Internal | - |
 | `net.fyrql.exec` | Internal | `QueryContext`, `QueryException`, `QueryCancelledException`, `QueryStatistics`, `OperatorStatistics`, `SpillStatistics`, `CodegenStatistics`, `CodegenMode` (API) |
 | `net.fyrql.exec.compiled` | Internal | - |
 | `net.fyrql.codegen` | Internal | - |

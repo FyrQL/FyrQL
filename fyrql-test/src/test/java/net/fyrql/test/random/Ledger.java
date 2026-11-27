@@ -418,10 +418,55 @@ final class Ledger {
                     + " keep: the rows lie between the least and the greatest key of the build side, as if DuckDB"
                     + " had moved the filter on these keys that the join passes to its probe side below the LIMIT."
                     + " Seen rarely, in the build on Linux.", "1.5.6", null,
-                    o -> o.kind() == Outcome.Kind.ROWS_DIFFER && o.unoptimized() == Outcome.Kind.SAME));
+                    o -> o.kind() == Outcome.Kind.ROWS_DIFFER && o.unoptimized() == Outcome.Kind.SAME),
+            new Entry("json-literal-document", "DuckDB casts a value of any type to JSON for the document of a"
+                    + " JSON function, as in json_type(c) of an INTEGER column, but not a literal, as in"
+                    + " json_type(17); FyrQL casts both.", "1.5.6", null,
+                    o -> o.kind() == Outcome.Kind.DUCKDB_FAILS && o.duckError().matches("(?s).*No function matches"
+                            + " the given name and argument types 'json\\w*\\(\\w*_LITERAL.*")),
+            new Entry("json-unsigned-length", "DuckDB gives json_array_length as a UBIGINT, which FyrQL, without"
+                    + " unsigned types, gives as a BIGINT; DuckDB then also computes with it unsigned, and fails where"
+                    + " a frame of a window steps below 0.", "1.5.6", null,
+                    o -> o.sql().contains("json_array_length") && (o.kind() == Outcome.Kind.TYPES_DIFFER
+                            || o.kind() == Outcome.Kind.DUCKDB_FAILS && o.duckError().contains("UINT64"))),
+            new Entry("json-between", "DuckDB unites the operands of BETWEEN without JSON, which it casts to"
+                    + " the other types, and fails where these do not unite, as a TIMESTAMP and a DECIMAL, or where"
+                    + " the JSON is no value of them; FyrQL unites them all as JSON, as for COALESCE.", "1.5.6", null,
+                    o -> o.kind() == Outcome.Kind.DUCKDB_FAILS && o.sql().contains("json")
+                            && o.sql().contains("BETWEEN") && (o.duckError().contains("in BETWEEN clause")
+                                    || o.duckError().contains("Failed to cast value to"))),
+            new Entry("mode-ties-order", "Of equally frequent values, mode gives the first in the order of its"
+                    + " input, which a GROUP BY below it, a join or several threads do not fix, in either engine.",
+                    "1.5.6", null,
+                    o -> (o.kind() == Outcome.Kind.ROWS_DIFFER || o.kind() == Outcome.Kind.THREADS_DIFFER)
+                            && o.sql().matches("(?s).*\\bmode\\(.*")),
+            new Entry("interval-ties-unseparated", "Intervals that both engines compare as equal but write"
+                    + " differently, as 30 days and 1 month, which string_agg joins without a separator in another"
+                    + " order of the ties; the parts cannot be told apart to compare them.", "1.5.6", null,
+                    o -> o.kind() == Outcome.Kind.ROWS_DIFFER
+                            && o.sql().matches("(?s).*string_agg\\(\\w*iv\\w*, ''.*")),
+            new Entry("json-comparison-in-plan", "A plan built in Java compares JSON with another type in their"
+                    + " common type, JSON, while DuckDB casts the JSON to the other type, as FyrQL's binder does."
+                    + " Explained only where FyrQL agrees with DuckDB on the same SQL.", "1.5.6", null,
+                    o -> o.kind() == Outcome.Kind.DUCKDB_FAILS && o.sql().contains("json")
+                            && o.duckError().contains("Failed to cast value to")
+                            && (o.bound() == Outcome.Kind.SAME || o.bound() == Outcome.Kind.BOTH_FAIL)),
+            new Entry("statistic-key-last-bit", "A correlation, regression, covariance, standard deviation or"
+                    + " variance may differ in the last bit between the engines, which the comparison of values"
+                    + " allows for, and between runs on different numbers of threads, which add up partial results"
+                    + " in another order, or spill; used as a key of a partition, a group or a set operation, such a"
+                    + " value splits or joins groups or rows differently.", "1.5.6", null,
+                    o -> (o.kind() == Outcome.Kind.ROWS_DIFFER || o.kind() == Outcome.Kind.THREADS_DIFFER
+                            || o.kind() == Outcome.Kind.MODES_DIFFER || o.kind() == Outcome.Kind.SPILL_DIFFERS)
+                            && o.sql().matches("(?s).*\\b(regr_\\w+|corr|covar_\\w+|stddev\\w*|var_\\w+|variance)\\(.*")
+                            && o.sql().matches("(?s).*(PARTITION BY|GROUP BY|EXCEPT|INTERSECT|UNION|DISTINCT).*")));
 
-    /** A string as a report writes it, in single quotes. */
-    private static final Pattern QUOTED = Pattern.compile("'((?:[^']|'')*)'");
+    /**
+     * A string as a report writes it, in single quotes; written so that the
+     * matcher recurses once per doubled quote rather than once per character,
+     * which a long string would overflow the stack with.
+     */
+    private static final Pattern QUOTED = Pattern.compile("'([^']*(?:''[^']*)*)'");
     /** A query with an aggregate that joins strings. */
     private static final Pattern STRING_AGG = Pattern.compile("(?s).*\\b(string_agg|listagg)\\(.*");
     /** A query with an aggregate that joins distinct strings. */

@@ -63,7 +63,7 @@ public final class SqliteDialect extends StandardDialect {
         return switch (type) {
             case INTEGER -> "INT4";
             case TIMESTAMPTZ -> "TIMESTAMP";
-            case INTERVAL -> "VARCHAR";
+            case INTERVAL, JSON -> "VARCHAR";
             default -> type.sqlName();
         };
     }

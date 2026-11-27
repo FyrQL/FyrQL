@@ -260,7 +260,7 @@ final class ParquetFileSink implements Sink {
                 case HUGEINT -> (out, v, r) -> out.addBinary(hugeint((HugeIntVector) v, r, path));
                 case FLOAT -> (out, v, r) -> out.addFloat(((FloatVector) v).getFloat(r));
                 case DOUBLE -> (out, v, r) -> out.addDouble(((DoubleVector) v).getDouble(r));
-                case VARCHAR, BLOB -> (out, v, r) -> {
+                case VARCHAR, JSON, BLOB -> (out, v, r) -> {
                     BytesVector b = (BytesVector) v;
                     // Reused: parquet-java copies the bytes it keeps, so that it holds no batch.
                     out.addBinary(Binary.fromReusedByteArray(b.data(), b.start(r), b.length(r)));

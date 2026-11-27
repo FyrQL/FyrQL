@@ -79,7 +79,7 @@ class ParquetSchemasTest {
             new Case("required fixed_len_byte_array(2) a (FLOAT16);", "FLOAT"),
             new Case("required binary a (STRING);", "VARCHAR"),
             new Case("required binary a (ENUM);", "VARCHAR"),
-            new Case("required binary a (JSON);", "VARCHAR"),
+            new Case("required binary a (JSON);", "JSON"),
             new Case("required binary a;", "BLOB"),
             new Case("required binary a (BSON);", "BLOB", "IO Error: Unsupported converted type (20)"),
             new Case("required fixed_len_byte_array(5) a;", "BLOB"),
@@ -139,7 +139,6 @@ class ParquetSchemasTest {
         return duckdb.replace("TIME WITH TIME ZONE", "VARCHAR")
                 .replaceAll("\\bTIMESTAMP_(NS|MS|S)\\b", "TIMESTAMP")
                 .replaceAll("\\bTIME_NS\\b", "VARCHAR")
-                .replaceAll("\\bJSON\\b", "VARCHAR")
                 .replaceAll("\\bUTINYINT\\b", "SMALLINT")
                 .replaceAll("\\bUSMALLINT\\b", "INTEGER")
                 .replaceAll("\\bUINTEGER\\b", "BIGINT")

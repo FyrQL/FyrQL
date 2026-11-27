@@ -148,7 +148,7 @@ public final class GenericDialect extends StandardDialect {
             case HUGEINT -> throw new IllegalArgumentException(name() + " has no portable type for HUGEINT");
             case FLOAT -> "REAL";
             case DOUBLE -> "DOUBLE PRECISION";
-            case VARCHAR -> "VARCHAR(4000)";
+            case VARCHAR, JSON -> "VARCHAR(4000)";
             case BLOB -> "BLOB";
             case DATE -> "DATE";
             case TIMESTAMP, TIMESTAMPTZ -> "TIMESTAMP";

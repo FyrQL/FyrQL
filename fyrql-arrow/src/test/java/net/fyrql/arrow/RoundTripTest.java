@@ -189,7 +189,7 @@ class RoundTripTest {
 
     private static final DataType[] SCALARS = {DataType.BOOLEAN, DataType.TINYINT, DataType.SMALLINT,
             DataType.INTEGER, DataType.BIGINT, DataType.HUGEINT, DataType.FLOAT, DataType.DOUBLE, DataType.VARCHAR,
-            DataType.BLOB, DataType.DATE, DataType.TIMESTAMP, DataType.UUID};
+            DataType.BLOB, DataType.DATE, DataType.TIMESTAMP, DataType.UUID, DataType.JSON};
 
     private static final DataType[] KEYS = {DataType.INTEGER, DataType.BIGINT, DataType.VARCHAR, DataType.DATE,
             DataType.UUID, DataType.decimal(5, 2)};
@@ -291,6 +291,7 @@ class RoundTripTest {
                 }
                 yield b.toString();
             }
+            case JSON -> new String[] {"null", "[1, 2]", "{\"a\": \"ä\"}", "1.5"}[random.nextInt(4)];
             case BLOB -> {
                 byte[] bytes = new byte[random.nextInt(6)];
                 for (int i = 0; i < bytes.length; i++) {

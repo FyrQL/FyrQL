@@ -127,6 +127,7 @@ final class PgLabels {
                 case TIMESTAMPTZ -> "timestamptz";
                 case INTERVAL -> "interval";
                 case UUID -> "uuid";
+                case JSON -> "json";
             };
         };
     }

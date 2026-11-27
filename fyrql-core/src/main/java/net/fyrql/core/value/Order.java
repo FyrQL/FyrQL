@@ -89,7 +89,7 @@ public final class Order {
             case HUGEINT -> ((BigInteger) a).compareTo((BigInteger) b);
             case FLOAT -> compare(((Float) a).floatValue(), ((Float) b).floatValue());
             case DOUBLE -> compare(((Double) a).doubleValue(), ((Double) b).doubleValue());
-            case VARCHAR -> compare((String) a, (String) b);
+            case VARCHAR, JSON -> compare((String) a, (String) b);
             case BLOB -> Arrays.compareUnsigned((byte[]) a, (byte[]) b);
             case UUID -> {
                 UUID x = (UUID) a;

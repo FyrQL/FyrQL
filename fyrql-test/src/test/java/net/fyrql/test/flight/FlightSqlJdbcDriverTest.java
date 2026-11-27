@@ -217,7 +217,7 @@ class FlightSqlJdbcDriverTest {
                 case HUGEINT -> ((BigDecimal) v).toBigIntegerExact();
                 case FLOAT -> ((Number) v).floatValue();
                 case DOUBLE -> ((Number) v).doubleValue();
-                case VARCHAR -> v.toString();
+                case VARCHAR, JSON -> v.toString();
                 case BLOB -> (byte[]) v;
                 case DATE -> v instanceof java.sql.Date d ? Math.toIntExact(d.toLocalDate().toEpochDay())
                         : ((Number) v).intValue();

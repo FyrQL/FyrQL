@@ -13,8 +13,10 @@ package net.fyrql.core.expr;
 
 import net.fyrql.core.expr.Expression.ArithmeticOp;
 import net.fyrql.core.function.Strings;
+import net.fyrql.core.json.JsonText;
 import net.fyrql.core.type.DataType;
 import net.fyrql.core.type.DataType.Decimal;
+import net.fyrql.core.type.DataType.Scalar;
 import net.fyrql.core.type.TypeRules;
 import net.fyrql.core.value.Casts;
 import net.fyrql.core.vector.Batch;
@@ -212,6 +214,10 @@ public final class Evaluator {
         if (from.equals(to)) {
             return v;
         }
+        Vector text = retyped(v, from, to, false);
+        if (text != null) {
+            return text;
+        }
         Vector.Builder b = Vectors.builder(to, v.size());
         for (int i = 0; i < v.size(); i++) {
             b.append(Casts.cast(v.get(i), from, to, zone));
@@ -229,11 +235,38 @@ public final class Evaluator {
         if (from.equals(to)) {
             return v;
         }
+        Vector text = retyped(v, from, to, true);
+        if (text != null) {
+            return text;
+        }
         Vector.Builder b = Vectors.builder(to, v.size());
         for (int i = 0; i < v.size(); i++) {
             b.append(Casts.tryCast(v.get(i), from, to, zone));
         }
         return b.build();
+    }
+
+    /**
+     * Casts between {@code VARCHAR} and {@code JSON} without copying the
+     * bytes, which only a cast to {@code JSON} checks; {@code null} for other
+     * casts, and, if asked to be safe, for a cast with text that is not JSON.
+     */
+    private static Vector retyped(Vector v, DataType from, DataType to, boolean safe) {
+        if (!(v instanceof BytesVector b) || !Scalar.isText(from) || !Scalar.isText(to)) {
+            return null;
+        }
+        if (to == DataType.JSON) {
+            for (int i = 0; i < b.size(); i++) {
+                if (!b.isNull(i)) {
+                    if (!safe) {
+                        JsonText.check(b.getString(i));
+                    } else if (!JsonText.valid(b.getString(i))) {
+                        return null;
+                    }
+                }
+            }
+        }
+        return b.withType(to);
     }
 
     private static Vector arithmetic(Expression.Arithmetic a, Batch in) {

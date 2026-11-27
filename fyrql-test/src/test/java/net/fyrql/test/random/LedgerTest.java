@@ -47,6 +47,9 @@ class LedgerTest {
         assertNull(explained(rowsDiffer(sql, "'30 days | 1 day'", "'1 month | 1 day'")));
         // Nor equal intervals in a string that no aggregate joined.
         assertNull(explained(rowsDiffer("SELECT CAST(eiv AS VARCHAR) FROM e", "'30 days'", "'1 month'")));
+        // A long string is read without overflowing the stack.
+        String many = "1 day,".repeat(20_000);
+        assertNull(explained(rowsDiffer("SELECT string_agg(eiv, ',') FROM e", "'" + many + "x'", "'" + many + "y'")));
     }
 
     @Test

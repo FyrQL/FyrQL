@@ -12,6 +12,7 @@
 package net.fyrql.sql.bind;
 
 import net.fyrql.core.expr.Expression;
+import net.fyrql.core.type.DataType;
 import net.fyrql.sql.SqlException;
 import net.fyrql.sql.Position;
 
@@ -168,7 +169,9 @@ final class Scope {
      * fields. So {@code t.a} is the column {@code a} of the table {@code t}
      * if there is one, and otherwise the field {@code a} of a column
      * {@code t}. A name that no prefix reaches goes to the outer scope, if
-     * there is one.
+     * there is one; as in DuckDB, so does a name whose first part names a
+     * column of this scope that has no field of the next part, which it
+     * names only if the outer scope reaches nothing.
      *
      * @return the column and the fields, or {@code null} if no prefix names a column
      * @throws SqlException if a prefix is ambiguous, or the first part of a
@@ -199,13 +202,24 @@ final class Scope {
      * first part of a name of several parts names no table.
      */
     Resolved lookup(List<String> name, Position position) {
-        for (int k = Math.min(name.size(), 4); k >= 1; k--) {
+        for (int k = Math.min(name.size(), 4); k >= 2; k--) {
             Column c = find(name.subList(0, k), true, position);
             if (c != null) {
                 return new Resolved(c, name.subList(k, name.size()));
             }
         }
-        return outer == null ? null : outer.resolve(name, position);
+        Column c = find(name.subList(0, 1), true, position);
+        if (c != null && (name.size() == 1 || hasField(c, name.get(1)))) {
+            return new Resolved(c, name.subList(1, name.size()));
+        }
+        Resolved further = outer == null ? null : outer.resolve(name, position);
+        return further != null || c == null ? further : new Resolved(c, name.subList(1, name.size()));
+    }
+
+    /** Tells whether the value of a column has a field of a name: a struct with that field, or a map. */
+    private static boolean hasField(Column c, String field) {
+        DataType type = c.expression().type();
+        return type instanceof DataType.Struct s && s.find(field) >= 0 || type instanceof DataType.MapType;
     }
 
     /**

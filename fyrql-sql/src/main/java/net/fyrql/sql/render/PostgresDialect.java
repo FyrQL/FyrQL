@@ -54,6 +54,7 @@ public final class PostgresDialect extends StandardDialect {
             case TIME -> "TIME";
             case TIMESTAMPTZ -> "TIMESTAMPTZ";
             case INTERVAL -> "INTERVAL";
+            case JSON -> "JSON";
         };
     }
 

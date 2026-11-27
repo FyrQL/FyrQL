@@ -58,6 +58,7 @@ public final class H2Dialect extends StandardDialect {
             case FLOAT -> "REAL";
             case DOUBLE -> "DOUBLE PRECISION";
             case VARCHAR -> "VARCHAR";
+            case JSON -> "JSON";
             case BLOB -> "VARBINARY";
             case DATE -> "DATE";
             case TIMESTAMP -> "TIMESTAMP(6)";

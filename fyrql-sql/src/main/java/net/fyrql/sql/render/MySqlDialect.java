@@ -73,6 +73,7 @@ public final class MySqlDialect extends StandardDialect {
             case FLOAT -> "FLOAT";
             case DOUBLE -> "DOUBLE";
             case VARCHAR -> "TEXT";
+            case JSON -> "JSON";
             case BLOB -> "BLOB";
             case DATE -> "DATE";
             case TIMESTAMP -> "DATETIME(6)";
@@ -93,7 +94,7 @@ public final class MySqlDialect extends StandardDialect {
             case HUGEINT -> "DECIMAL(39,0)";
             case FLOAT -> "FLOAT";
             case DOUBLE -> "DOUBLE";
-            case VARCHAR, UUID, INTERVAL -> "CHAR";
+            case VARCHAR, UUID, INTERVAL, JSON -> "CHAR";
             case BLOB -> "BINARY";
             case DATE -> "DATE";
             case TIMESTAMP, TIMESTAMPTZ -> "DATETIME(6)";

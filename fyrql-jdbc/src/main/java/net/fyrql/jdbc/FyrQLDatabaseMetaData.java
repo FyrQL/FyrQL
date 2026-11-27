@@ -225,7 +225,7 @@ final class FyrQLDatabaseMetaData implements DatabaseMetaData {
 
     /** Returns the most bytes of a value of text or bytes, {@code null} for other types. */
     private static Integer octetLength(DataType type) {
-        return type == DataType.VARCHAR || type == DataType.BLOB ? JdbcTypes.UNBOUNDED : null;
+        return DataType.Scalar.isBytes(type) ? JdbcTypes.UNBOUNDED : null;
     }
 
     /**

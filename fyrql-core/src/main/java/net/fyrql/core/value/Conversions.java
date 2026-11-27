@@ -794,7 +794,7 @@ public final class Conversions {
      * value. Java writes two digits for some subnormal numbers where one is
      * enough, e.g. {@code 4.9E-324} for {@code 5e-324}.
      */
-    private static BigDecimal shortest(BigDecimal digits, java.util.function.Predicate<BigDecimal> readsBack) {
+    public static BigDecimal shortest(BigDecimal digits, java.util.function.Predicate<BigDecimal> readsBack) {
         BigDecimal best = digits;
         for (int p = digits.precision() - 1; p >= 1; p--) {
             BigDecimal candidate = digits.round(new java.math.MathContext(p, RoundingMode.HALF_EVEN));

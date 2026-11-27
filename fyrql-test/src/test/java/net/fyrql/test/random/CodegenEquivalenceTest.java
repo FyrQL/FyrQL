@@ -151,8 +151,15 @@ class CodegenEquivalenceTest {
         }
     }
 
-    /** Tells whether an error is one of a value: an arithmetic error or a failed conversion. */
+    /**
+     * Tells whether an error is one of a value: an arithmetic error, a failed
+     * conversion, or an argument of a function that it does not take, such as
+     * a pattern that is no regular expression. Of two such errors in one row,
+     * the interpreter, which computes a column at a time, may meet another
+     * first than compiled code, which computes a row at a time.
+     */
     private static boolean valueError(RuntimeException e) {
-        return e instanceof ArithmeticException || e instanceof ConversionException;
+        return e instanceof ArithmeticException || e instanceof ConversionException
+                || e instanceof IllegalArgumentException;
     }
 }

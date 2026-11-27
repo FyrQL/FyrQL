@@ -41,6 +41,9 @@ sealed interface JsonShape {
      * @param parser reads the strings, or {@code null} to cast them
      */
     static JsonShape of(DataType type, JsonStringParser parser) {
+        if (type == DataType.JSON) {
+            return Json.INSTANCE;
+        }
         if (type instanceof DataType.Struct s) {
             List<JsonShape> fields = new ArrayList<>();
             List<String> keys = new ArrayList<>();
@@ -74,9 +77,9 @@ sealed interface JsonShape {
     }
 
     /**
-     * A value of no single type, read as its JSON text, which DuckDB reads
-     * as its type {@code JSON}: {@code "x"} with its quotes, {@code 1},
-     * {@code {"a":1}}.
+     * A value of the type {@code JSON}, which a value of no single type
+     * also is, as in DuckDB, read as its minimized JSON text: {@code "x"}
+     * with its quotes, {@code 1}, {@code {"a":1}}.
      */
     record Json() implements JsonShape {
 
@@ -84,7 +87,7 @@ sealed interface JsonShape {
 
         @Override
         public DataType type() {
-            return DataType.VARCHAR;
+            return DataType.JSON;
         }
     }
 

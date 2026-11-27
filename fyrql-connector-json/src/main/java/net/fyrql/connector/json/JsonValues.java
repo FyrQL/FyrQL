@@ -13,9 +13,9 @@ package net.fyrql.connector.json;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
+import net.fyrql.core.json.JsonWriter;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 
 /**
  * Writes JSON values as text, as DuckDB writes its type {@code JSON}:
@@ -26,8 +26,6 @@ import java.math.BigDecimal;
  * {@code 1.5e-7}.
  */
 final class JsonValues {
-
-    private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     private JsonValues() {
     }
@@ -89,45 +87,11 @@ final class JsonValues {
 
     /** Formats a double as DuckDB writes it in JSON text. */
     static String formatDouble(double d) {
-        if (Double.isNaN(d) || Double.isInfinite(d)) {
-            return Double.toString(d);
-        }
-        if (d == 0) {
-            return 1 / d < 0 ? "-0.0" : "0.0";
-        }
-        BigDecimal v = new BigDecimal(Double.toString(Math.abs(d))).stripTrailingZeros();
-        String digits = v.unscaledValue().toString();
-        int exponent = digits.length() - 1 - v.scale();
-        String sign = d < 0 ? "-" : "";
-        if (exponent >= -6 && exponent <= 20) {
-            String plain = v.toPlainString();
-            return sign + (plain.indexOf('.') < 0 ? plain + ".0" : plain);
-        }
-        return sign + digits.charAt(0) + (digits.length() > 1 ? "." + digits.substring(1) : "") + "e" + exponent;
+        return JsonWriter.formatDouble(d);
     }
 
     /** Writes a string as a JSON string. */
     static void string(String s, StringBuilder b) {
-        b.append('"');
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"' -> b.append("\\\"");
-                case '\\' -> b.append("\\\\");
-                case '\b' -> b.append("\\b");
-                case '\f' -> b.append("\\f");
-                case '\n' -> b.append("\\n");
-                case '\r' -> b.append("\\r");
-                case '\t' -> b.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        b.append("\\u00").append(HEX[c >> 4]).append(HEX[c & 0xf]);
-                    } else {
-                        b.append(c);
-                    }
-                }
-            }
-        }
-        b.append('"');
+        JsonWriter.quote(s, b);
     }
 }

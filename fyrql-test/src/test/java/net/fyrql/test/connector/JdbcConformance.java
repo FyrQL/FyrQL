@@ -299,6 +299,7 @@ public final class JdbcConformance {
             case FLOAT -> random.nextInt(-1000, 1000) / 8f;
             case DOUBLE -> random.nextInt(-100_000, 100_000) / 64.0;
             case VARCHAR -> STRINGS.get(random.nextInt(STRINGS.size()));
+            case JSON -> "{\"a\": " + random.nextInt(-1000, 1000) + "}";
             case BLOB -> {
                 byte[] b = new byte[random.nextInt(4)];
                 for (int i = 0; i < b.length; i++) {

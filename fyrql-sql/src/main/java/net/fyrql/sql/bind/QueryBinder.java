@@ -662,6 +662,9 @@ final class QueryBinder {
                 t = lt;
             } else if (lt.equals(rt)) {
                 t = lt;
+            } else if (lt == DataType.JSON || rt == DataType.JSON) {
+                // And with JSON as JSON.
+                t = DataType.JSON;
             } else if ((lt == DataType.VARCHAR || rt == DataType.VARCHAR) && !lt.isNested() && !rt.isNested()) {
                 // DuckDB unites anything with text as text.
                 t = DataType.VARCHAR;

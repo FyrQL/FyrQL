@@ -724,9 +724,10 @@ class JdbcConnectorTest {
                 "INSERT INTO odd VALUES (TIME WITH TIME ZONE '12:34:56+02', JSON '{\"a\":1}', ARRAY[1, 2], 15)");
         JdbcConnector connector = db.connector("db");
         Schema schema = connector.catalog().schema(TableRef.of("db", "ODD"));
-        assertEquals(List.of(DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR), schema.types());
+        assertEquals(List.of(DataType.VARCHAR, DataType.JSON, DataType.VARCHAR, DataType.VARCHAR), schema.types());
         Object[] row = rows(readAll(connector, TableRef.of("db", "ODD"))).get(0);
         assertEquals("12:34:56+02", row[0]);
+        assertEquals("{\"a\":1}", row[1]);
         assertEquals("15", row[3]);
     }
 

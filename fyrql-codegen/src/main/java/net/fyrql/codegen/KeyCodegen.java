@@ -74,7 +74,7 @@ final class KeyCodegen {
     }
 
     private static String vector(DataType type) {
-        if (type == DataType.VARCHAR || type == DataType.BLOB) {
+        if (DataType.Scalar.isBytes(type)) {
             return "BytesVector";
         }
         if (type == DataType.HUGEINT) {
@@ -96,7 +96,7 @@ final class KeyCodegen {
         String value;
         if (rep != Rep.OBJECT) {
             value = valueHash(type, v + "." + rep.getter + "(" + row + ")");
-        } else if (type == DataType.VARCHAR || type == DataType.BLOB) {
+        } else if (DataType.Scalar.isBytes(type)) {
             value = v + ".hash(" + row + ")";
         } else if (type == DataType.HUGEINT) {
             value = "Long.hashCode(" + v + ".getHigh(" + row + ")) * 31 + Long.hashCode(" + v + ".getLow(" + row
@@ -144,7 +144,7 @@ final class KeyCodegen {
         if (rep != Rep.OBJECT) {
             return valueEqual(type, x + "." + rep.getter + "(" + rx + ")", y + "." + rep.getter + "(" + ry + ")");
         }
-        if (type == DataType.VARCHAR || type == DataType.BLOB) {
+        if (DataType.Scalar.isBytes(type)) {
             return "BytesVector.equal(" + x + ", " + rx + ", " + y + ", " + ry + ")";
         }
         if (type == DataType.HUGEINT) {

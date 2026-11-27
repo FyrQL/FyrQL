@@ -47,7 +47,7 @@ final class JdbcTypes {
                 case HUGEINT -> Types.NUMERIC;
                 case FLOAT -> Types.REAL;
                 case DOUBLE -> Types.DOUBLE;
-                case VARCHAR -> Types.VARCHAR;
+                case VARCHAR, JSON -> Types.VARCHAR;
                 case BLOB -> Types.VARBINARY;
                 case DATE -> Types.DATE;
                 case TIMESTAMP -> Types.TIMESTAMP;
@@ -94,7 +94,7 @@ final class JdbcTypes {
                 case UUID -> 36;
                 case TIME -> 15;
                 case TIMESTAMPTZ -> 32;
-                case VARCHAR, BLOB, INTERVAL -> UNBOUNDED;
+                case VARCHAR, JSON, BLOB, INTERVAL -> UNBOUNDED;
             };
             default -> UNBOUNDED;
         };
@@ -126,7 +126,7 @@ final class JdbcTypes {
                 case UUID -> 36;
                 case TIME -> 15;
                 case TIMESTAMPTZ -> 32;
-                case VARCHAR, BLOB, INTERVAL -> UNBOUNDED;
+                case VARCHAR, JSON, BLOB, INTERVAL -> UNBOUNDED;
             };
             default -> UNBOUNDED;
         };
@@ -139,6 +139,6 @@ final class JdbcTypes {
 
     /** Tells whether the case of the values matters: for text. */
     static boolean caseSensitive(DataType type) {
-        return type == DataType.VARCHAR;
+        return DataType.Scalar.isText(type);
     }
 }

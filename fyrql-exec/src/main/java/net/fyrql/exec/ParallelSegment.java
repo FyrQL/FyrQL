@@ -433,9 +433,12 @@ final class ParallelSegment extends AbstractOperator {
     /**
      * Reads the build sides of the joins of a chain, from the top down, and
      * tells whether the chain reads its scan: not below an empty build side
-     * of an {@code INNER} or {@code SEMI} join.
+     * of an {@code INNER} or {@code SEMI} join, unless a join above it went
+     * to disk and emits its unmatched build rows itself, which the chain then
+     * must run for.
      */
     private boolean buildTables(Chain ch) {
+        boolean unmatchedAbove = false;
         for (Build b : ch.builds()) {
             JoinSide side;
             try {
@@ -451,8 +454,9 @@ final class ParallelSegment extends AbstractOperator {
             }
             sides.put(b.join(), side);
             spilled |= side instanceof JoinSide.Spilled;
+            unmatchedAbove |= side instanceof JoinSide.Spilled && SegmentPlanner.keepsUnmatchedRight(b.join());
             JoinType type = b.join().type();
-            if (side.rowCount() == 0 && (type == JoinType.INNER || type == JoinType.SEMI)) {
+            if (side.rowCount() == 0 && (type == JoinType.INNER || type == JoinType.SEMI) && !unmatchedAbove) {
                 return false;
             }
         }

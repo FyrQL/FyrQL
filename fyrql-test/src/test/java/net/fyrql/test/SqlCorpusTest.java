@@ -523,6 +523,118 @@ public class SqlCorpusTest {
             "SELECT a.g, r.n FROM (VALUES (1), (0)) a(g) LEFT JOIN range(a.g) r(n) ON true ORDER BY 1, 2",
             "SELECT * FROM n LEFT JOIN unnest(n.l) AS u(x) ON true",
             "SELECT * FROM t LEFT JOIN range(t.a) ON true",
+            "SELECT regexp_replace('x y', 'x', 'z', NULL)",
+            // A column of the subquery with a field of the name comes first, else a table of the outer query.
+            "SELECT x FROM (SELECT 7 AS c1, 1 AS x) AS c0 WHERE EXISTS (SELECT 1 FROM (SELECT {'c1': 5} AS c0) AS b1"
+                    + " WHERE c0.c1 = 7)",
+            "SELECT x FROM (SELECT 7 AS c1, 1 AS x) AS c0 WHERE EXISTS (SELECT 1 FROM (SELECT {'c1': 5} AS c0) AS b1"
+                    + " WHERE b1.c0.c1 = 5)",
+            "SELECT x FROM (SELECT 7 AS c1, 1 AS x) AS c0 WHERE EXISTS (SELECT 1 FROM (SELECT 5 AS c0) AS b1"
+                    + " WHERE c0.c1 = 7)",
+            // JSON: casts keep the text, values are written as DuckDB writes them
+            "SELECT CAST('{\"a\" : 1 , \"b\":[ 1, 2 ]}' AS JSON), typeof(CAST('1' AS JSON))",
+            "SELECT '  {\"a\":1}  '::JSON, ' 1 '::JSON, '\"x\"'::JSON, 'true'::JSON, 'null'::JSON, '[1,]'::JSON,"
+                    + " 'NaN'::JSON, '1e400'::JSON, NULL::JSON",
+            "SELECT TRY_CAST('abc' AS JSON), TRY_CAST('{\"a\":1}' AS JSON), TRY_CAST('\"x\"'::JSON AS INTEGER)",
+            "SELECT '{\"a\":1}'::JSON::VARCHAR, '\"x\"'::JSON::VARCHAR, ' [ 1 ] '::JSON::VARCHAR,"
+                    + " '1.50'::JSON::VARCHAR",
+            "SELECT '1'::JSON::INTEGER, '1.5'::JSON::INTEGER, '2.5'::JSON::INTEGER, '\"7\"'::JSON::INTEGER,"
+                    + " 'true'::JSON::INTEGER, '1.5'::JSON::DOUBLE, '\"1\"'::JSON::DOUBLE, 'null'::JSON::INTEGER",
+            "SELECT '1.25'::JSON::DECIMAL(3, 1), '1.35'::JSON::DECIMAL(3, 1), '12345678901234567890'::JSON::HUGEINT,"
+                    + " '1e400'::JSON::DOUBLE",
+            "SELECT 'true'::JSON::BOOLEAN, '\"yes\"'::JSON::BOOLEAN, '2'::JSON::BOOLEAN, '0.5'::JSON::BOOLEAN,"
+                    + " '\"2026-01-02\"'::JSON::DATE, '\"03:04:05\"'::JSON::TIME, '\"1 day\"'::JSON::INTERVAL",
+            "SELECT '\"00000000-0000-0000-0000-000000000001\"'::JSON::UUID, '\"2026-01-02 03:04:05\"'::JSON::TIMESTAMP",
+            "SELECT 1::JSON, 1.5::JSON, true::JSON, 1.25::DECIMAL(5, 2)::JSON,"
+                    + " 1.000::DECIMAL(16, 3)::JSON, 10::DECIMAL(4, 0)::JSON",
+            "SELECT (0.1::DOUBLE + 0.2::DOUBLE)::JSON, 1e20::DOUBLE::JSON, 1e21::DOUBLE::JSON, 1e-7::DOUBLE::JSON,"
+                    + " 0.1::FLOAT::JSON, (-0.0)::DOUBLE::JSON, 'NaN'::DOUBLE::JSON, 5e-324::DOUBLE::JSON",
+            "SELECT DATE '2026-01-02'::JSON, TIMESTAMP '2026-01-02 03:04:05.5'::JSON, TIME '03:04:05.123'::JSON,"
+                    + " INTERVAL 90 MINUTE::JSON, '\\x01AB'::BLOB::JSON,"
+                    + " uuid '00000000-0000-0000-0000-000000000001'::JSON",
+            "SELECT [1, NULL, 3]::JSON, {'a': 1, 'b': [true]}::JSON, MAP {'k': 1, 'l': 2}::JSON, MAP {1: 'x'}::JSON,"
+                    + " ['x', NULL]::JSON, {'a b': 'h\u00e9'}::JSON",
+            "SELECT a::JSON, c::JSON, [a, a]::JSON, {'b': b}::JSON FROM t ORDER BY a",
+            "SELECT ['a\"b\\c\n\u0001\u001f\u007f\u2028']::JSON",
+            // JSON: arrows, paths, functions, nested casts, comparisons
+            "SELECT id, j->'a', j->>'a', j->0, j->>0 FROM js ORDER BY id",
+            "SELECT j->'$.a', j->>'$.a', j->'b', j->'$.b[2].c', j->>'$.b[2].c', j->'s', j->>'s', j->'n', j->>'n',"
+                    + " j->'t', j->>'f' FROM js WHERE id = 1",
+            "SELECT j->'missing', j->>'missing', j->'$.b[9]', j->'$.a.x', j->'/b/2/c', j->>'/b/0', j->'/a'"
+                    + " FROM js WHERE id = 1",
+            "SELECT j->'$[0]', j->'$[#-1]', j->>'$[#-1]', j->(-1), j->'/0', j->'$[-3]', j->'$[#]', j->'0'"
+                    + " FROM js WHERE id = 2",
+            "SELECT j->'$.\"a b\"', j->'a b', j->'a'->'x', j->'a'->>'x', j->'$.a'->'$.x', j->'$.a b'"
+                    + " FROM js WHERE id = 7",
+            "SELECT id, j->'$', j->>'$', j->'' FROM js ORDER BY id",
+            "SELECT j->['a', 'f'], j->>['a', 'f'] FROM js WHERE id = 1",
+            "SELECT s->'a', s->>'a', json_extract(s, '$.a') FROM js WHERE id = 7",
+            "SELECT '{\"a\":1}'->'a', '{\"a\":1}'->>'a', '{\"a\": { \"x\" : [ 1 , 2 ] }}'->'a', '[ 1 , 2 ]'->'$',"
+                    + " '{\"a\": { \"x\" : [ 1 , 2 ] }}'->>'a'",
+            "SELECT '{\"a\": 1e5}'->'a', '{\"a\": 1.0}'->>'a', '{\"a\": -0}'->'a', '{\"a\": 0.10}'->'a',"
+                    + " '{\"a\": 12345678901234567890123}'->'a', '{\"a\": NaN}'->>'a', '{\"a\": -0.0}'->>'a'",
+            "SELECT '{\"a\": \"\\u0001\\/\\ud83d\\ude00\"}'->'a', '[\"a\\\"b\"]'->>0, '{\"a\":1,\"a\":2}'->>'a',"
+                    + " '{\"\u00e9\":1}'->'\u00e9', '{\"A\":1}'->'a', '{\"a.b\":1}'->'a.b'",
+            "SELECT '{\"\":1,\"/\":2,\"~\":3}'->'/', '{\"\":1,\"/\":2,\"~\":3}'->'/~1',"
+                    + " '{\"\":1,\"/\":2,\"~\":3}'->'/~0', '[[1,2],[3]]'->'/0/1', '{\"a\":[1]}'->'/a/01',"
+                    + " '{\"a\":1}'->'/a/'",
+            "SELECT id FROM js WHERE j ->> 'a' = '1'",
+            "SELECT j ->> 'a' = '1', j ->> 'a' LIKE '1%', j ->> 'a' IN ('1'), j ->> 'a' IS NULL, j ->> 'a' || 'x',"
+                    + " j -> 'b' ->> 0 || 'x', j ->> 'a' BETWEEN '0' AND '2', j -> 'b' ->> 0 = '1'"
+                    + " FROM js WHERE id = 1",
+            "SELECT (j ->> 'a')::INTEGER + 1, (j -> 'a')::INTEGER + 1, j -> 'b' -> 2 ->> 'c' FROM js WHERE id = 1",
+            "SELECT json_extract(j, 'a'), json_extract(j, '$.b'), json_extract_string(j, '$.s'),"
+                    + " json_extract_path(j, 'a'), json_extract_path_text(j, 's') FROM js WHERE id = 1",
+            "SELECT json_extract(j, ['$.a', '$.s']), json_extract_string(j, ['$.a', '$.s']), json_extract(j, -1)"
+                    + " FROM js WHERE id = 1",
+            "SELECT json_exists(j, '$.a'), json_exists(j, '$.n'), json_exists(j, '$.zz'), json_exists(j, NULL)"
+                    + " FROM js WHERE id = 1",
+            "SELECT id, json_type(j), json_array_length(j)::BIGINT, json_keys(j), json_valid(s), json_valid(j)"
+                    + " FROM js ORDER BY id",
+            "SELECT json_type(j, '$.a'), json_type(j, '$.f'), json_type(j, '$.s'), json_type(j, '$.t'),"
+                    + " json_type(j, '$.n'), json_type(j, '$.zz'), json_type(j, '$.b') FROM js WHERE id = 1",
+            "SELECT json_type('18446744073709551615'), json_type('-1'), json_type('1e3'), json_type('1.0'),"
+                    + " json_type('null'), json_valid('{'), json_valid('[1,]'), json_valid(NULL)",
+            "SELECT json_array_length(j, '$.b')::BIGINT, json_array_length(j, '$.a')::BIGINT,"
+                    + " json_array_length(j, '$.zz')::BIGINT, json_keys(j, '$.a'), json_keys(j, '$.zz') FROM js"
+                    + " WHERE id = 1",
+            "SELECT json_keys('{\"a\":1,\"a\":2}'), json_keys(j, '$.a') FROM js WHERE id = 7",
+            "SELECT json_object('a', 1, 'b', 'x', 'c', NULL, 'd', [1, 2], 'e', {'f': 1.5}), json_object(),"
+                    + " json_array(), json_array(1, 'x', NULL, true, 2.5, [1], {'a': 1})",
+            "SELECT json_object('a', '{\"x\": 1}'::JSON), json_array('[1]'::JSON, '[1]'), json_object('a', 1, 'a', 2),"
+                    + " json_object('a', 1.5::DOUBLE, 'b', DATE '2026-01-02', 'd', NULL::JSON)",
+            "SELECT to_json(1), to_json('x'), to_json(true), to_json(1.5), to_json([1, NULL, 3]),"
+                    + " to_json({'a': 1, 'b': [true]}), to_json(MAP {'k': 1}), json_quote('x'), array_to_json([1, 2]),"
+                    + " row_to_json({'a': 1}), to_json(NULL)",
+            "SELECT to_json(j), json(s), json(j) FROM js WHERE id = 7",
+            "SELECT json('{ \"a\" : 1 }'), json(' [1, 2,] '), json('\"\\u00e9\"')",
+            "SELECT '[1, 2, null]'::JSON::INTEGER[], '[1, \"x\", null, [2], {\"a\":1}]'::JSON::VARCHAR[],"
+                    + " '[[1], []]'::JSON::INTEGER[][], '[1, 2]'::JSON::JSON[]",
+            "SELECT '{\"a\": 1, \"b\": \"x\"}'::JSON::STRUCT(a INTEGER, b VARCHAR),"
+                    + " '{\"a\": [1, 2]}'::JSON::STRUCT(a INTEGER[]), '{\"a\":{\"b\":1}}'::JSON::STRUCT(a JSON)",
+            "SELECT 'null'::JSON::INTEGER[], '{\"a\": null}'::JSON::STRUCT(a INTEGER),"
+                    + " TRY_CAST('{\"a\":1}'::JSON AS STRUCT(b INTEGER)), TRY_CAST('[1, \"x\"]'::JSON AS INTEGER[])",
+            "SELECT id FROM js WHERE j = '42' ORDER BY id",
+            "SELECT id FROM js WHERE j = '{\"a b\": 2, \"a\": {\"x\": 1}}' OR j = '{\"a b\":2,\"a\":{\"x\":1}}'",
+            "SELECT id FROM js WHERE j IN ('42', '\"str\"') ORDER BY id",
+            "SELECT id FROM js WHERE j LIKE '%a%' ORDER BY id",
+            "SELECT id FROM js WHERE j ILIKE 'N%' ORDER BY id",
+            "SELECT '{\"a\":1}'::JSON = '{\"a\":1}', '{\"a\":1}'::JSON = '{ \"a\" : 1 }',"
+                    + " '[1,2]'::JSON < '[1,3]'::JSON, '1.0'::JSON = '1'::JSON, '[1,]'::JSON = '[1,]'",
+            "SELECT j FROM js ORDER BY j NULLS LAST",
+            "SELECT j, count(*) FROM (SELECT j FROM js UNION ALL SELECT j FROM js) GROUP BY j ORDER BY j",
+            "SELECT DISTINCT j FROM (VALUES ('{ \"a\":1}'::JSON), ('{\"a\":1}'::JSON), ('{\"a\": 1}')) q(j) ORDER BY j",
+            "SELECT typeof(coalesce(j, s)), typeof(coalesce(s, j)), typeof(CASE WHEN id = 1 THEN j ELSE 'x' END),"
+                    + " typeof(coalesce(j, 1)), typeof([j, s]), typeof(greatest(j, s)) FROM js WHERE id = 7",
+            "SELECT typeof(x), x FROM (SELECT j AS x FROM js WHERE id = 7 UNION ALL SELECT s FROM js WHERE id = 7)"
+                    + " ORDER BY 2",
+            "SELECT x FROM (SELECT j AS x FROM js WHERE id = 4 UNION ALL SELECT 1) ORDER BY x",
+            "SELECT coalesce(j, s) FROM js WHERE id IN (6, 7) ORDER BY id",
+            "SELECT min(j), max(j), count(DISTINCT j), max(j->>'a'), count(j) FROM js",
+            "SELECT nullif(j, '42'), typeof(nullif(j, '42')) FROM js WHERE id = 4",
+            "SELECT length(j), upper(j), j || 'x', substr(j, 1, 3), concat(j, 'x'), replace(j, 'a', 'b'), lower(j),"
+                    + " starts_with(j, '{') FROM js WHERE id = 7",
+            "SELECT typeof(j || 'x'), typeof(upper(j)), typeof(j -> 'a'), typeof(j ->> 'a') FROM js WHERE id = 7",
             "SELECT 1, count(*) FROM t GROUP BY ALL",
             "SELECT 1, count(*) FROM t WHERE false GROUP BY ALL",
             "SELECT 'x' AS k, count(*) FROM t WHERE false GROUP BY 1",
@@ -885,6 +997,33 @@ public class SqlCorpusTest {
 
     /** Texts that must not bind, with the start of FyrQL's message; DuckDB rejects them as well. */
     static final List<Map.Entry<String, String>> ERRORS = List.of(
+            Map.entry("SELECT regexp_matches('x y', 'x', NULL)", "Regex options field must not be NULL"),
+            Map.entry("SELECT regexp_full_match('x y', 'x', CAST(NULL AS VARCHAR))",
+                    "Regex options field must not be NULL"),
+            Map.entry("SELECT j->'$.' FROM js", "JSON path error near '.'"),
+            Map.entry("SELECT j->'$x' FROM js", "JSON path error near 'x'"),
+            Map.entry("SELECT j->'$[ 0 ]' FROM js", "JSON path error near '[ 0 ]'"),
+            Map.entry("SELECT j->'$[#+1]' FROM js", "JSON path error near '#+1]'"),
+            Map.entry("SELECT j->'$.\"\"' FROM js", "JSON path error near '.\"\"'"),
+            Map.entry("SELECT 'abc'->'a'", "Malformed JSON at byte 0 of input: unexpected character."),
+            Map.entry("SELECT json_object('a')", "json_object() requires an even number of arguments"),
+            Map.entry("SELECT json_object(1, 2)",
+                    "json_object() keys must be VARCHAR, add an explicit cast to argument \"1\""),
+            Map.entry("SELECT '{\"a\":1}'::JSON::STRUCT(b INTEGER)", "Object {\"a\":1} has unknown key \"a\""),
+            Map.entry("SELECT '{\"a\": 1}'::JSON::STRUCT(a INTEGER, b VARCHAR)",
+                    "Object {\"a\":1} does not have key \"b\""),
+            Map.entry("SELECT '[1, 2]'::JSON::STRUCT(a INTEGER)", "Expected OBJECT, but got ARRAY: [1,2]"),
+            Map.entry("SELECT '{\"a\":1}'::JSON::INTEGER[]", "Expected ARRAY, but got OBJECT: {\"a\":1}"),
+            Map.entry("SELECT '1'::JSON::INTEGER[]", "Expected ARRAY, but got UBIGINT: 1"),
+            Map.entry("SELECT '{\"a\":\"x\"}'::JSON::STRUCT(a INTEGER)", "Failed to cast value to numerical: \"x\""),
+            Map.entry("SELECT id FROM js WHERE j = s", "Malformed JSON at byte 0 of input: unexpected character."),
+            Map.entry("SELECT j + 1 FROM js", "No operator + for JSON and INTEGER"),
+            Map.entry("SELECT 'abc'::JSON", "Malformed JSON at byte 0 of input: unexpected character.  Input: \"abc\""),
+            Map.entry("SELECT '{\"a\":1'::JSON", "Malformed JSON at byte 6 of input: unexpected end of data."),
+            Map.entry("SELECT ''::JSON", "Malformed JSON at byte 0 of input: input length is 0."),
+            Map.entry("SELECT '\"x\"'::JSON::INTEGER", "Failed to cast value to numerical: \"x\""),
+            Map.entry("SELECT '[1]'::JSON::INTEGER", "Failed to cast value to numerical: [1]"),
+            Map.entry("SELECT '300'::JSON::TINYINT", "Failed to cast value to numerical: 300"),
             Map.entry("SELECT x FROM t", "Referenced column \"x\" not found in FROM clause!"),
             Map.entry("SELECT a FROM t JOIN u ON t.a = u.a", "Ambiguous reference to column name \"a\""),
             Map.entry("SELECT a FROM t LIMIT a", "Referenced column \"a\" was not found because the FROM clause"),
@@ -1155,6 +1294,8 @@ public class SqlCorpusTest {
 
     /** Texts DuckDB runs and FyrQL rejects on purpose, with the start of FyrQL's message. */
     static final List<Map.Entry<String, String>> DEVIATIONS = List.of(
+            Map.entry("SELECT j->'$.b[*]' FROM js", "Not supported: the wildcard in the JSON path '$.b[*]'"),
+            Map.entry("SELECT j->'$..a' FROM js", "Not supported: the wildcard in the JSON path '$..a'"),
             Map.entry("SELECT DISTINCT a FROM t ORDER BY b",
                     "For SELECT DISTINCT, ORDER BY expressions must appear in select list"),
             Map.entry("SELECT sqrt('4')", "No function matches sqrt(VARCHAR)"),

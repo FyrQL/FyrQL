@@ -50,11 +50,14 @@ public sealed interface SqlExpr {
         TIMESTAMPTZ
     }
 
-    /** The binary operators. */
+    /**
+     * The binary operators; the arrows are those of JSON, {@code #>} and
+     * {@code #>>} with a path in the form of a text array of PostgreSQL.
+     */
     enum BinaryOp {
         ADD("+"), SUBTRACT("-"), MULTIPLY("*"), DIVIDE("/"), INT_DIVIDE("//"), MODULO("%"), CONCAT("||"),
         EQUAL("="), NOT_EQUAL("<>"), LESS("<"), LESS_EQUAL("<="), GREATER(">"), GREATER_EQUAL(">="),
-        AND("AND"), OR("OR");
+        AND("AND"), OR("OR"), ARROW("->"), LONG_ARROW("->>"), PATH_ARROW("#>"), LONG_PATH_ARROW("#>>");
 
         private final String symbol;
 

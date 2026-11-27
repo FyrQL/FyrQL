@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * The built-in scalar functions, named and behaving as in DuckDB 1.5.6:
  * {@link NumericFunctions}, {@link StringFunctions}, {@link DateFunctions},
- * {@link GeneralFunctions} and {@link NestedFunctions}. {@code coalesce},
+ * {@link GeneralFunctions}, {@link NestedFunctions} and {@link JsonFunctions}. {@code coalesce},
  * {@code if}, {@code nullif}, {@code ifnull} and {@code mod} are not
  * functions of the registry but forms of the expression tree that a binder
  * produces.
@@ -35,6 +35,7 @@ final class BuiltinFunctions {
         all.addAll(DateFunctions.all());
         all.addAll(GeneralFunctions.all());
         all.addAll(NestedFunctions.all());
+        all.addAll(JsonFunctions.all());
         return all;
     }
 }

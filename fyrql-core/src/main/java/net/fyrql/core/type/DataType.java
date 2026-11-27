@@ -27,8 +27,8 @@ import java.util.Objects;
  * A value of a type, outside a vector, is a Java object: {@code Boolean},
  * {@code Byte}, {@code Short}, {@code Integer}, {@code Long},
  * {@code BigInteger} for {@code HUGEINT}, {@code Float}, {@code Double},
- * {@code BigDecimal} with exactly the scale of its type, {@code String},
- * {@code byte[]} for {@code BLOB}, {@code Integer} days since 1970-01-01 for
+ * {@code BigDecimal} with exactly the scale of its type, {@code String}, also
+ * the text of a {@code JSON} value, {@code byte[]} for {@code BLOB}, {@code Integer} days since 1970-01-01 for
  * {@code DATE}, {@code Long} microseconds since 1970-01-01 00:00:00 for
  * {@code TIMESTAMP}, {@code java.util.UUID}, {@code Long} microseconds since
  * midnight for {@code TIME} (0 to 86,400,000,000, the last one being
@@ -64,6 +64,7 @@ public sealed interface DataType permits DataType.Scalar, DataType.Decimal, Data
     DataType TIME = Scalar.TIME;
     DataType TIMESTAMPTZ = Scalar.TIMESTAMPTZ;
     DataType INTERVAL = Scalar.INTERVAL;
+    DataType JSON = Scalar.JSON;
 
     /** The largest precision of a {@code DECIMAL}. */
     int MAX_DECIMAL_PRECISION = 38;
@@ -130,7 +131,8 @@ public sealed interface DataType permits DataType.Scalar, DataType.Decimal, Data
         UUID(java.util.UUID.class),
         TIME(Long.class),
         TIMESTAMPTZ(Long.class),
-        INTERVAL(Interval.class);
+        INTERVAL(Interval.class),
+        JSON(String.class);
 
         private final Class<?> javaClass;
 
@@ -178,6 +180,16 @@ public sealed interface DataType permits DataType.Scalar, DataType.Decimal, Data
         @Override
         public boolean isNested() {
             return false;
+        }
+
+        /** Tells whether a type keeps its values as bytes: {@code VARCHAR}, {@code JSON} and {@code BLOB}. */
+        public static boolean isBytes(DataType type) {
+            return type == VARCHAR || type == JSON || type == BLOB;
+        }
+
+        /** Tells whether a type keeps its values as text: {@code VARCHAR} and {@code JSON}. */
+        public static boolean isText(DataType type) {
+            return type == VARCHAR || type == JSON;
         }
 
         @Override

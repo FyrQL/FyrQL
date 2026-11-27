@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * A {@code VARCHAR} or {@code BLOB} vector. In the flat form it is one byte
+ * A {@code VARCHAR}, {@code JSON} or {@code BLOB} vector. In the flat form it is one byte
  * buffer with an offset per row, the value of row {@code i} being the bytes
  * from {@code offsets[i]} to {@code offsets[i + 1]}. In the dictionary form
  * it is a code per row into a {@link Dictionary}, which several vectors may
@@ -25,7 +25,7 @@ import java.util.Arrays;
  * {@link #data}, {@link #start} and {@link #end} alike, so a reader of the
  * bytes of a row need not know the form; only the bytes of consecutive rows
  * need not follow each other in the dictionary form. A {@code VARCHAR}
- * holds UTF-8, so that comparing the bytes orders strings by code point, as
+ * and a {@code JSON} vector hold UTF-8, so that comparing the bytes orders strings by code point, as
  * DuckDB does.
  */
 public final class BytesVector implements Vector {
@@ -50,7 +50,7 @@ public final class BytesVector implements Vector {
 
     private BytesVector(DataType type, byte[] data, int[] offsets, int[] codes, Dictionary dictionary,
             boolean[] nulls) {
-        if (type != DataType.VARCHAR && type != DataType.BLOB) {
+        if (!DataType.Scalar.isBytes(type)) {
             throw new IllegalArgumentException("Not a bytes type: " + type);
         }
         this.type = type;
@@ -185,7 +185,7 @@ public final class BytesVector implements Vector {
         return Arrays.copyOfRange(data, start(row), end(row));
     }
 
-    /** Returns the string of a row of a {@code VARCHAR} vector, which must not be {@code NULL}. */
+    /** Returns the string of a row of a {@code VARCHAR} or {@code JSON} vector, which must not be {@code NULL}. */
     public String getString(int row) {
         int start = start(row);
         return new String(data, start, end(row) - start, StandardCharsets.UTF_8);
@@ -196,7 +196,12 @@ public final class BytesVector implements Vector {
         if (isNull(row)) {
             return null;
         }
-        return type == DataType.VARCHAR ? getString(row) : getBytes(row);
+        return type == DataType.BLOB ? getBytes(row) : getString(row);
+    }
+
+    /** Returns the same values as another bytes type, over the same arrays; this vector if the type is its own. */
+    public BytesVector withType(DataType type) {
+        return type == this.type ? this : new BytesVector(type, data, offsets, codes, dictionary, nulls);
     }
 
     /** Compares the bytes of two rows as unsigned bytes, which for UTF-8 is the code point order. */
@@ -332,7 +337,7 @@ public final class BytesVector implements Vector {
         }
     }
 
-    /** Builds a {@code VARCHAR} or {@code BLOB} vector. */
+    /** Builds a {@code VARCHAR}, {@code JSON} or {@code BLOB} vector. */
     public static final class Builder implements Vector.Builder {
         private final DataType type;
         private byte[] data;
@@ -342,7 +347,7 @@ public final class BytesVector implements Vector {
         private int size;
 
         public Builder(DataType type, int capacity) {
-            if (type != DataType.VARCHAR && type != DataType.BLOB) {
+            if (!DataType.Scalar.isBytes(type)) {
                 throw new IllegalArgumentException("Not a bytes type: " + type);
             }
             this.type = type;
@@ -387,7 +392,7 @@ public final class BytesVector implements Vector {
             if (value == null) {
                 appendNull();
             } else if (value instanceof String s) {
-                if (type != DataType.VARCHAR) {
+                if (!DataType.Scalar.isText(type)) {
                     throw new IllegalArgumentException("Not a " + type + ": " + s);
                 }
                 appendString(s);

@@ -271,15 +271,17 @@ items with those of PostgreSQL 18.
 | `BLOB` | `bytea` |
 | `DATE`, `TIME`, `TIMESTAMP`, `TIMESTAMPTZ`, `INTERVAL` | `date`, `time`, `timestamp`, `timestamptz`, `interval` |
 | `UUID` | `uuid` |
+| `JSON` | `json` |
 | `T[]` of a type above | the array of its type, such as `int4[]` |
 | a list of lists, `STRUCT`, `MAP` | `text`, in the text form of FyrQL |
 
 Values go out in the text form of PostgreSQL, such as `t` and `f`, `\x0102` for bytes,
 `1 year 2 mons 3 days 04:05:06.5` and a `TIMESTAMPTZ` with the offset of the time zone of
 the session, or in binary, as the client asks for each column. Parameters come in either
-form for all of these types, and a `json` or `jsonb`, a `varchar` or a `bpchar` as a
-`VARCHAR`. FyrQL has no type `json`, so that the operators of `jsonb` such as `#>>` are
-not taken.
+form for all of these types, a `varchar` or a `bpchar` as a `VARCHAR`, and a `json` or
+`jsonb` as a `JSON`, whose text is checked. The operators `->`, `->>`, `#>` and `#>>`
+read `JSON` as PostgreSQL reads `json`; the other operators of `jsonb`, such as `@>` and
+`?`, are not supported.
 
 The other errors have the SQLSTATEs of FyrQL, which are those of PostgreSQL, such as
 `42601` for a syntax error, `42P01` for a table and `42703` for a column that does not

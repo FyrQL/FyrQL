@@ -18,6 +18,7 @@ import net.fyrql.connector.FileWriterProvider;
 import net.fyrql.connector.Globs;
 import net.fyrql.connector.Sink;
 import net.fyrql.core.function.DateFormats;
+import net.fyrql.core.json.JsonText;
 import net.fyrql.core.type.DataType;
 import net.fyrql.core.type.Schema;
 import net.fyrql.core.value.Casts;
@@ -168,7 +169,8 @@ final class JsonFileWriter implements Sink {
      * infinities as the tokens {@code NaN}, {@code Infinity} and
      * {@code -Infinity}; a {@code STRUCT} or a {@code MAP} as an object, with
      * the keys of a map cast to {@code VARCHAR}; a {@code LIST} as an
-     * array; anything else as the string of its cast to {@code VARCHAR}.
+     * array; a {@code JSON} value as its minimized text; anything else as
+     * the string of its cast to {@code VARCHAR}.
      */
     private void value(Object v, DataType type) {
         if (v == null) {
@@ -221,6 +223,7 @@ final class JsonFileWriter implements Sink {
                     case BOOLEAN, TINYINT, SMALLINT, INTEGER, BIGINT, HUGEINT -> line.append(v);
                     case FLOAT -> line.append(JsonValues.formatDouble(Double.parseDouble(Float.toString((Float) v))));
                     case DOUBLE -> line.append(JsonValues.formatDouble((Double) v));
+                    case JSON -> line.append(JsonText.minify((String) v));
                     default -> JsonValues.string(Casts.format(v, type, zone), line);
                 }
             }

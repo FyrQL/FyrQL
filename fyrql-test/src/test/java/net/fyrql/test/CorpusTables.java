@@ -29,18 +29,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The tables {@code t}, {@code u} and {@code w} of the SQL corpus, and {@code n} with nested columns, in a
- * memory source named {@code memory}.
+ * The tables {@code t}, {@code u} and {@code w} of the SQL corpus, {@code n} with nested columns and
+ * {@code js} with JSON, in a memory source named {@code memory}.
  */
 public final class CorpusTables {
 
     public static final String SOURCE = "memory";
-    public static final List<String> NAMES = List.of("t", "u", "w", "n");
+    public static final List<String> NAMES = List.of("t", "u", "w", "n", "js");
 
     private CorpusTables() {
     }
 
-    /** The source with the four tables; the caller may add settings before building it. */
+    /** The source with the five tables; the caller may add settings before building it. */
     public static MemoryConnector.Builder builder() {
         return builder(SOURCE, true);
     }
@@ -86,9 +86,16 @@ public final class CorpusTables {
                 row(4, list(4, null, "Bob", null), list(null, 5, 5), map("a", null, "c", 3),
                         list(null, list(4, null))),
                 row(5, list(-2, "p", "Cid", list(-0.5, list())), list(7), map("b", 9), list(list(7, 8, 9))));
+        Schema js = Schema.of(new Schema.Field("id", DataType.INTEGER), new Schema.Field("j", DataType.JSON),
+                new Schema.Field("s", DataType.VARCHAR));
+        List<Object[]> jsRows = List.of(
+                row(1, "{\"a\": 1, \"b\": [1, 2, {\"c\": \"x\"}], \"s\": \"h\\u00e9\", \"n\": null, \"t\": true, "
+                        + "\"f\": 1.5}", "x"),
+                row(2, "[10, 20, 30]", "y"), row(3, "\"str\"", "z"), row(4, "42", "42"), row(5, "null", "null"),
+                row(6, null, null), row(7, "{\"a b\": 2, \"a\": {\"x\": 1}}", "{\"a\":1}"));
         MemoryConnector.Builder builder = MemoryConnector.builder(source).table("t", t, tRows).table("u", u, uRows)
                 .table("w", w, wRows);
-        return nested ? builder.table("n", n, nRows) : builder;
+        return nested ? builder.table("n", n, nRows).table("js", js, jsRows) : builder;
     }
 
     private static List<Object> list(Object... values) {
@@ -103,7 +110,7 @@ public final class CorpusTables {
         return map;
     }
 
-    /** Copies the four tables of an engine into DuckDB under their plain names. */
+    /** Copies the five tables of an engine into DuckDB under their plain names. */
     static void load(FyrQL engine, DuckDbReference duck) {
         for (String table : NAMES) {
             PlanNode.Scan scan = engine.scan(TableRef.of(SOURCE, table));

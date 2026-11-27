@@ -16,6 +16,7 @@ few minutes. The [manual](manual.md) has the details of every step; the
 - [Querying across sources](#querying-across-sources)
 - [Writing results](#writing-results)
 - [Window functions](#window-functions)
+- [JSON](#json)
 - [A configuration file](#a-configuration-file)
 - [Threads, memory and code generation](#threads-memory-and-code-generation)
 - [The JDBC driver and DBeaver](#the-jdbc-driver-and-dbeaver)
@@ -336,6 +337,32 @@ hierarchies.
 
 More: [Supported SQL](manual.md#supported-sql),
 [Differences from DuckDB](manual.md#differences-from-duckdb).
+
+## JSON
+
+*2 minutes.* The type `JSON` holds JSON text. `->` takes a value out of it as `JSON`,
+`->>` as text, along a key, a path such as `$.tags[0]` or a JSON Pointer such as
+`/tags/0`:
+
+```sql
+SELECT p ->> 'name' AS name, p -> 'tags' ->> 0 AS first_tag,
+       json_array_length(p, '$.tags') AS tags, p -> 'price' AS price
+FROM (VALUES ('{"name": "lamp", "tags": ["home", "light"], "price": 19.5}'::JSON),
+             ('{"name": "desk", "tags": []}'::JSON)) AS products(p)
+ORDER BY name
+```
+
+```
+[desk, null, 0, null]
+[lamp, home, 2, 19.5]
+```
+
+A field of a JSON file whose values have no single type, a `json` or `jsonb` column of
+PostgreSQL and a Parquet column of the type `JSON` are `JSON` as well; `to_json`,
+`json_object` and a cast to `JSON` write any value as JSON, and a cast from `JSON` reads
+it back into a list, a struct or a map.
+
+More: [Supported SQL](manual.md#supported-sql) with the functions and paths of JSON.
 
 ## A configuration file
 

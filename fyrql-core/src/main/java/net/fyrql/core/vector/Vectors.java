@@ -66,7 +66,7 @@ public final class Vectors {
             case HUGEINT -> new HugeIntVector.Builder(capacity);
             case FLOAT -> new FloatVector.Builder(capacity);
             case DOUBLE -> new DoubleVector.Builder(capacity);
-            case VARCHAR, BLOB -> new BytesVector.Builder(type, capacity);
+            case VARCHAR, JSON, BLOB -> new BytesVector.Builder(type, capacity);
             case UUID -> new UuidVector.Builder(capacity);
             case INTERVAL -> new IntervalVector.Builder(capacity);
         };

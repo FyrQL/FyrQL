@@ -35,7 +35,8 @@ import java.util.Map;
  * {@value #TYPE_METADATA}{@code =HUGEINT} (a value of 39 digits does not
  * fit and fails), {@code FLOAT} and {@code DOUBLE} are {@code FloatingPoint},
  * {@code DECIMAL(p,s)} is {@code Decimal128(p, s)}, {@code VARCHAR} is
- * {@code Utf8}, {@code BLOB} is {@code Binary}, {@code DATE} is
+ * {@code Utf8}, {@code JSON} is {@code Utf8} marked as the canonical
+ * extension type {@code arrow.json}, {@code BLOB} is {@code Binary}, {@code DATE} is
  * {@code Date(DAY)}, {@code TIMESTAMP} is {@code Timestamp(MICROSECOND)}
  * without a time zone, {@code TIME} is {@code Time(MICROSECOND, 64)},
  * {@code TIMESTAMP WITH TIME ZONE} is {@code Timestamp(MICROSECOND, "UTC")},
@@ -76,6 +77,9 @@ public final class ArrowTypes {
 
     private static final String EXTENSION_NAME = ArrowType.ExtensionType.EXTENSION_METADATA_KEY_NAME;
 
+    /** The name of the canonical extension type of JSON text. */
+    static final String JSON_EXTENSION = "arrow.json";
+
     private ArrowTypes() {
     }
 
@@ -93,6 +97,11 @@ public final class ArrowTypes {
         if (type == DataType.HUGEINT) {
             return new Field(name, new FieldType(nullable, new ArrowType.Decimal(DataType.MAX_DECIMAL_PRECISION, 0,
                     128), null, Map.of(TYPE_METADATA, HUGEINT)), null);
+        }
+        if (type == DataType.JSON) {
+            // Arrow for Java has no class of this extension type; the metadata alone marks it.
+            return new Field(name, new FieldType(nullable, ArrowType.Utf8.INSTANCE, null, Map.of(EXTENSION_NAME,
+                    JSON_EXTENSION, ArrowType.ExtensionType.EXTENSION_METADATA_KEY_METADATA, "")), null);
         }
         return switch (type) {
             case DataType.ListType l -> new Field(name, new FieldType(nullable, ArrowType.List.INSTANCE, null),
@@ -127,7 +136,7 @@ public final class ArrowTypes {
             case BIGINT -> new ArrowType.Int(64, true);
             case FLOAT -> new ArrowType.FloatingPoint(FloatingPointPrecision.SINGLE);
             case DOUBLE -> new ArrowType.FloatingPoint(FloatingPointPrecision.DOUBLE);
-            case VARCHAR -> ArrowType.Utf8.INSTANCE;
+            case VARCHAR, JSON -> ArrowType.Utf8.INSTANCE;
             case BLOB -> ArrowType.Binary.INSTANCE;
             case DATE -> new ArrowType.Date(DateUnit.DAY);
             case TIMESTAMP -> new ArrowType.Timestamp(TimeUnit.MICROSECOND, null);
@@ -178,9 +187,9 @@ public final class ArrowTypes {
             case ArrowType.FloatingPoint f -> f.getPrecision() == FloatingPointPrecision.DOUBLE ? DataType.DOUBLE
                     : DataType.FLOAT;
             case ArrowType.Decimal d -> decimal(d, field, path);
-            case ArrowType.Utf8 u -> DataType.VARCHAR;
-            case ArrowType.LargeUtf8 u -> DataType.VARCHAR;
-            case ArrowType.Utf8View u -> DataType.VARCHAR;
+            case ArrowType.Utf8 u -> isJson(field) ? DataType.JSON : DataType.VARCHAR;
+            case ArrowType.LargeUtf8 u -> isJson(field) ? DataType.JSON : DataType.VARCHAR;
+            case ArrowType.Utf8View u -> isJson(field) ? DataType.JSON : DataType.VARCHAR;
             case ArrowType.Binary b -> DataType.BLOB;
             case ArrowType.LargeBinary b -> DataType.BLOB;
             case ArrowType.BinaryView b -> DataType.BLOB;
@@ -241,6 +250,11 @@ public final class ArrowTypes {
     static boolean isUuid(Field field) {
         return field.getType() instanceof ArrowType.FixedSizeBinary b && b.getByteWidth() == 16
                 && UuidType.EXTENSION_NAME.equals(metadata(field, EXTENSION_NAME));
+    }
+
+    /** Tells whether the metadata of a field of text marks it as {@code arrow.json}. */
+    static boolean isJson(Field field) {
+        return JSON_EXTENSION.equals(metadata(field, EXTENSION_NAME));
     }
 
     private static String metadata(Field field, String key) {

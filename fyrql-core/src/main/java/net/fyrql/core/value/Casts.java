@@ -11,6 +11,9 @@
 
 package net.fyrql.core.value;
 
+import net.fyrql.core.json.JsonPath;
+import net.fyrql.core.json.JsonText;
+import net.fyrql.core.json.JsonWriter;
 import net.fyrql.core.type.DataType;
 import net.fyrql.core.type.DataType.Decimal;
 import net.fyrql.core.type.DataType.Scalar;
@@ -19,6 +22,7 @@ import net.fyrql.core.type.Values;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -44,6 +48,17 @@ import java.util.Map;
  * field of the target takes the field of the source with its name, or
  * {@code NULL} if there is none, and at least one name must match. A string
  * does not convert to a nested type, unlike in DuckDB.
+ * <p>
+ * Every type converts to {@code JSON}, as {@link JsonWriter} writes it; a
+ * string must be JSON text and stays as it is. {@code JSON} converts to
+ * {@code VARCHAR} as its text, unchanged, and to the other types as in
+ * DuckDB: JSON {@code null} to {@code NULL}, a number, a string or a
+ * boolean to a number or a boolean, a string to the other scalar types as
+ * a {@code VARCHAR} would, an object or an array to them as its minimized
+ * text; an array to a {@code LIST}, an object to a {@code MAP} and to a
+ * {@code STRUCT}, whose fields must be its keys exactly, and inside these
+ * a string to a {@code VARCHAR} without its quotes. {@code TRY_CAST} makes
+ * an element or a field {@code NULL} where it does not convert.
  */
 public final class Casts {
 
@@ -64,6 +79,9 @@ public final class Casts {
     /** Tells whether values of one type can be cast to another. */
     public static boolean allowed(DataType from, DataType to) {
         if (from.equals(to) || to == Scalar.VARCHAR || from == Scalar.VARCHAR && !to.isNested()) {
+            return true;
+        }
+        if (to == Scalar.JSON || from == Scalar.JSON) {
             return true;
         }
         if (from.isNumeric() && to.isNumeric()) {
@@ -107,7 +125,7 @@ public final class Casts {
             }
             return false;
         }
-        return from.isNested() && to == Scalar.VARCHAR && mentions(from, Scalar.TIMESTAMPTZ)
+        return from.isNested() && Scalar.isText(to) && mentions(from, Scalar.TIMESTAMPTZ)
                 || to.isNested() && from == Scalar.VARCHAR && mentions(to, Scalar.TIMESTAMPTZ);
     }
 
@@ -161,6 +179,12 @@ public final class Casts {
         if (from == Scalar.VARCHAR) {
             return parse((String) value, to, zone);
         }
+        if (to == Scalar.JSON) {
+            return JsonWriter.write(value, from, zone, false);
+        }
+        if (from == Scalar.JSON) {
+            return fromJson((String) value, to, zone, false);
+        }
         if (from == Scalar.BOOLEAN) {
             return numeric(((Boolean) value) ? 1L : 0L, Scalar.BIGINT, to);
         }
@@ -211,6 +235,9 @@ public final class Casts {
             return nested(value, from, to, true, zone);
         }
         try {
+            if (from == Scalar.JSON && to.isNested()) {
+                return fromJson((String) value, to, zone, true);
+            }
             return cast(value, from, to, zone);
         } catch (ArithmeticException | ConversionException e) {
             return null;
@@ -320,7 +347,7 @@ public final class Casts {
             return b.append('}').toString();
         }
         return switch ((Scalar) from) {
-            case BOOLEAN, TINYINT, SMALLINT, INTEGER, BIGINT, HUGEINT, VARCHAR, UUID -> String.valueOf(value);
+            case BOOLEAN, TINYINT, SMALLINT, INTEGER, BIGINT, HUGEINT, VARCHAR, UUID, JSON -> String.valueOf(value);
             case FLOAT -> Conversions.formatFloat((Float) value);
             case DOUBLE -> Conversions.formatDouble((Double) value);
             case BLOB -> Conversions.formatBlob((byte[]) value);
@@ -391,7 +418,137 @@ public final class Casts {
             case TIME -> Conversions.parseTime(s);
             case TIMESTAMPTZ -> Conversions.parseTimestampTz(s, zone);
             case INTERVAL -> Interval.parse(s);
+            case JSON -> JsonText.check(s);
         };
+    }
+
+    /** Converts the text of a {@code JSON} value to another type; see the class description. */
+    private static Object fromJson(String text, DataType to, ZoneId zone, boolean safe) {
+        return fromJsonValue(JsonText.parse(text), to, zone, safe);
+    }
+
+    /**
+     * Converts a parsed JSON value to another type; to {@code VARCHAR} it
+     * converts as its text, a string without its quotes, which only happens
+     * inside a nested value: a whole document keeps its text.
+     */
+    private static Object fromJsonValue(Object v, DataType to, ZoneId zone, boolean safe) {
+        if (v == JsonText.NULL) {
+            return null;
+        }
+        if (to == Scalar.JSON) {
+            return JsonText.toText(v);
+        }
+        if (to instanceof DataType.ListType l) {
+            if (!(v instanceof List<?> elements)) {
+                throw expected("ARRAY", v);
+            }
+            List<Object> result = new ArrayList<>();
+            for (Object e : elements) {
+                result.add(safeElement(e, l.element(), zone, safe));
+            }
+            return result;
+        }
+        if (to instanceof DataType.Struct st) {
+            if (!(v instanceof JsonText.Members m)) {
+                throw expected("OBJECT", v);
+            }
+            List<String> names = st.fields().stream().map(DataType.Struct.Field::name).toList();
+            for (String key : m.keys()) {
+                if (!names.contains(key) && !safe) {
+                    throw new ConversionException("Object " + JsonText.toText(v) + " has unknown key \"" + key + "\"");
+                }
+            }
+            List<Object> result = new ArrayList<>();
+            for (DataType.Struct.Field f : st.fields()) {
+                int i = m.keys().lastIndexOf(f.name());
+                if (i < 0 && !safe) {
+                    throw new ConversionException("Object " + JsonText.toText(v) + " does not have key \"" + f.name()
+                            + "\"");
+                }
+                result.add(i < 0 ? null : safeElement(m.values().get(i), f.type(), zone, safe));
+            }
+            return result;
+        }
+        if (to instanceof DataType.MapType mt) {
+            if (!(v instanceof JsonText.Members m)) {
+                throw expected("OBJECT", v);
+            }
+            Map<Object, Object> result = new LinkedHashMap<>();
+            for (int i = 0; i < m.keys().size(); i++) {
+                Object key;
+                try {
+                    key = fromJsonValue(m.keys().get(i), mt.key(), zone, false);
+                } catch (ArithmeticException | ConversionException e) {
+                    throw new ConversionException(e.getMessage()
+                            + ". Cannot default to NULL, because map keys cannot be NULL");
+                }
+                result.put(key, safeElement(m.values().get(i), mt.value(), zone, safe));
+            }
+            return result;
+        }
+        if (to.isNumeric() || to instanceof Decimal || to == Scalar.BOOLEAN) {
+            try {
+                return fromJsonScalar(v, to);
+            } catch (ArithmeticException | ConversionException | NumberFormatException e) {
+                String kind = to instanceof Decimal ? "decimal" : "numerical";
+                throw new ConversionException("Failed to cast value to " + kind + ": " + shownJson(v));
+            }
+        }
+        String s = v instanceof String string ? string : JsonText.toText(v);
+        return to == Scalar.BLOB ? s.getBytes(StandardCharsets.UTF_8) : parse(s, to, zone);
+    }
+
+    /** Converts an element or a field of a JSON value, {@code NULL} where it does not convert if asked to be safe. */
+    private static Object safeElement(Object v, DataType to, ZoneId zone, boolean safe) {
+        try {
+            return fromJsonValue(v, to, zone, safe);
+        } catch (ArithmeticException | ConversionException e) {
+            if (safe) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    /** The error for a JSON value of another kind than a nested type expects. */
+    private static ConversionException expected(String kind, Object v) {
+        String text = JsonText.toText(v);
+        return new ConversionException("Expected " + kind + ", but got " + JsonText.type(text, JsonPath.ROOT) + ": "
+                + text);
+    }
+
+    /** Converts a JSON number, string or boolean to a number or a boolean. */
+    private static Object fromJsonScalar(Object v, DataType to) {
+        if (v instanceof Boolean b) {
+            return to == Scalar.BOOLEAN ? b : numeric(b ? 1L : 0L, Scalar.BIGINT, to);
+        }
+        if (v instanceof JsonText.JsonNumber n) {
+            if (!n.whole()) {
+                double d = n.toDouble();
+                return to == Scalar.BOOLEAN ? d != 0 : fromDouble(d, Scalar.DOUBLE, to);
+            }
+            BigInteger i = new BigInteger(n.text());
+            if (to == Scalar.BOOLEAN) {
+                return i.signum() != 0;
+            }
+            return i.bitLength() < 64 ? numeric(i.longValue(), Scalar.BIGINT, to) : numeric(i, Scalar.HUGEINT, to);
+        }
+        if (v instanceof String s) {
+            String t = s.strip();
+            if (to.isIntegral() && !t.matches("[+-]?[0-9]+")) {
+                throw new ConversionException("Not an integer: " + t);
+            }
+            return parse(to == Scalar.BOOLEAN ? s : t, to);
+        }
+        throw new ConversionException("Not a number: " + JsonText.toText(v));
+    }
+
+    /** The minimized text of a JSON value in a message, cut after 50 bytes. */
+    private static String shownJson(Object v) {
+        String m = JsonText.toText(v);
+        byte[] bytes = m.getBytes(StandardCharsets.UTF_8);
+        return bytes.length <= 50 ? m : new String(bytes, 0, 50, StandardCharsets.UTF_8) + "...";
     }
 
     private static boolean isNonZero(Object value, DataType from) {

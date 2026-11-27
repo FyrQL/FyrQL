@@ -494,7 +494,67 @@ final class ExpressionBinder {
             case LESS_EQUAL -> comparison(ComparisonOp.LE, b);
             case GREATER -> comparison(ComparisonOp.GT, b);
             case GREATER_EQUAL -> comparison(ComparisonOp.GE, b);
+            case ARROW -> call("json_extract", List.of(bound(b.left()), bound(b.right())), p);
+            case LONG_ARROW -> call("json_extract_string", List.of(bound(b.left()), bound(b.right())), p);
+            case PATH_ARROW -> call("json_extract", List.of(bound(b.left()), textArrayPath(b.right())), p);
+            case LONG_PATH_ARROW -> call("json_extract_string", List.of(bound(b.left()), textArrayPath(b.right())),
+                    p);
         };
+    }
+
+    /**
+     * The path of {@code #>} and {@code #>>}, a constant text array of
+     * PostgreSQL such as <code>'{a,0}'</code>, as the JSON Pointer
+     * {@code /a/0}, which also takes a number as the key of an object and the
+     * index of an array.
+     */
+    private Bound textArrayPath(SqlExpr path) {
+        Bound b = bound(path);
+        if (b.isNull()) {
+            return typed(b, DataType.VARCHAR);
+        }
+        if (!(b.expression() instanceof Expression.Literal l) || !(l.value() instanceof String text)) {
+            throw new SqlException("Not supported: a path of #> or #>> that is not a constant text", path.position());
+        }
+        String array = text.strip();
+        if (array.length() < 2 || array.charAt(0) != '{' || array.charAt(array.length() - 1) != '}') {
+            throw new SqlException("malformed array literal: \"" + text + "\"", path.position());
+        }
+        StringBuilder pointer = new StringBuilder();
+        String inner = array.substring(1, array.length() - 1);
+        int i = 0;
+        while (!inner.isBlank() && i <= inner.length()) {
+            StringBuilder element = new StringBuilder();
+            while (i < inner.length() && Character.isWhitespace(inner.charAt(i))) {
+                i++;
+            }
+            if (i < inner.length() && inner.charAt(i) == '"') {
+                i++;
+                while (i < inner.length() && inner.charAt(i) != '"') {
+                    if (inner.charAt(i) == '\\' && i + 1 < inner.length()) {
+                        i++;
+                    }
+                    element.append(inner.charAt(i++));
+                }
+                i++;
+                while (i < inner.length() && Character.isWhitespace(inner.charAt(i))) {
+                    i++;
+                }
+            } else {
+                while (i < inner.length() && inner.charAt(i) != ',') {
+                    element.append(inner.charAt(i++));
+                }
+                String stripped = element.toString().strip();
+                element.setLength(0);
+                element.append(stripped);
+            }
+            if (i < inner.length() && inner.charAt(i) != ',') {
+                throw new SqlException("malformed array literal: \"" + text + "\"", path.position());
+            }
+            pointer.append('/').append(element.toString().replace("~", "~0").replace("/", "~1"));
+            i++;
+        }
+        return Bound.typed(new Expression.Literal(DataType.VARCHAR, pointer.toString()));
     }
 
     /** The type of a parameter concatenated with a value: that of text or bytes, else text. */
@@ -725,13 +785,19 @@ final class ExpressionBinder {
         }
         DataType lt = l.type();
         DataType rt = r.type();
-        if (lt == DataType.VARCHAR && rt != DataType.VARCHAR || rt == DataType.VARCHAR && lt != DataType.VARCHAR) {
-            DataType other = lt == DataType.VARCHAR ? rt : lt;
+        if (lt == DataType.JSON && rt == DataType.VARCHAR) {
+            // As in DuckDB: text compared with JSON must be JSON, and compares as its text.
+            r = Bound.typed(new Expression.Cast(r.expression(), DataType.JSON));
+        } else if (rt == DataType.JSON && lt == DataType.VARCHAR) {
+            l = Bound.typed(new Expression.Cast(l.expression(), DataType.JSON));
+        } else if (DataType.Scalar.isText(lt) != DataType.Scalar.isText(rt)) {
+            boolean leftText = DataType.Scalar.isText(lt);
+            DataType other = leftText ? rt : lt;
             if (!equality || other.isNested()) {
                 throw new SqlException("Cannot compare values of type " + lt + " and type " + rt
                         + " - an explicit cast is required", position);
             }
-            if (lt == DataType.VARCHAR) {
+            if (leftText) {
                 l = Bound.typed(new Expression.Cast(l.expression(), other));
             } else {
                 r = Bound.typed(new Expression.Cast(r.expression(), other));
@@ -919,14 +985,19 @@ final class ExpressionBinder {
     private Bound like(SqlExpr.Like l) {
         Bound value = bound(l.value());
         Bound pattern = bound(l.pattern());
-        Expression v = value.isNull() ? typed(value, DataType.VARCHAR).expression() : value.expression();
-        Expression p = pattern.isNull() ? typed(pattern, DataType.VARCHAR).expression() : pattern.expression();
+        Expression v = value.isNull() ? typed(value, DataType.VARCHAR).expression() : text(value.expression());
+        Expression p = pattern.isNull() ? typed(pattern, DataType.VARCHAR).expression() : text(pattern.expression());
         if (v.type() != DataType.VARCHAR || p.type() != DataType.VARCHAR) {
             throw new SqlException((l.caseInsensitive() ? "ILIKE" : "LIKE") + " needs VARCHAR operands, not "
                     + v.type() + " and " + p.type(), l.position());
         }
         Expression like = new Expression.Like(v, p, l.caseInsensitive());
         return Bound.typed(l.negated() ? new Expression.Not(like) : like);
+    }
+
+    /** A {@code JSON} value as its text, which functions of text take; any other value as it is. */
+    private static Expression text(Expression e) {
+        return e.type() == DataType.JSON ? new Expression.Cast(e, DataType.VARCHAR) : e;
     }
 
     private Bound caseWhen(SqlExpr.Case c) {
@@ -1413,6 +1484,49 @@ final class ExpressionBinder {
         if (!context.functionNames().contains(name)) {
             throw new SqlException("Function with name " + name + " does not exist", position);
         }
+        if (name.equals("json_object")) {
+            jsonObjectKeys(args, position);
+        }
+        Bound result = resolve(name, args, position);
+        if (result == null && args.stream().anyMatch(a -> !a.isNull() && a.type() == DataType.JSON)) {
+            // As in DuckDB, a function of text also takes JSON, as its text.
+            List<Bound> text = new ArrayList<>();
+            for (Bound a : args) {
+                text.add(!a.isNull() && a.type() == DataType.JSON ? Bound.typed(text(a.expression())) : a);
+            }
+            result = resolve(name, text, position);
+        }
+        if (result != null) {
+            return result;
+        }
+        List<String> types = new ArrayList<>();
+        for (Bound a : args) {
+            types.add(a.kind() == Kind.PARAMETER ? "?" : a.isNull() ? "NULL" : a.type().sqlName());
+        }
+        throw new SqlException("No function matches " + name + "(" + String.join(", ", types) + ")", position);
+    }
+
+    /** The errors of DuckDB for the arguments of {@code json_object}, which are pairs of a text key and a value. */
+    private static void jsonObjectKeys(List<Bound> args, Position position) {
+        if (args.size() % 2 != 0) {
+            throw new SqlException("json_object() requires an even number of arguments", position);
+        }
+        for (int i = 0; i < args.size(); i += 2) {
+            Bound key = args.get(i);
+            if (key.kind() == Kind.PARAMETER) {
+                continue;
+            }
+            if (key.isNull() || !DataType.Scalar.isText(key.type())) {
+                String shown = key.isNull() ? "NULL" : key.expression() instanceof Expression.Literal l
+                        ? Casts.format(l.value(), l.type()) : key.expression().toString();
+                throw new SqlException("json_object() keys must be VARCHAR, add an explicit cast to argument \""
+                        + shown + "\"", position);
+            }
+        }
+    }
+
+    /** The call of the function with the name that takes the arguments; {@code null} if there is none. */
+    private Bound resolve(String name, List<Bound> args, Position position) {
         List<DataType> candidates = new ArrayList<>();
         if (args.stream().anyMatch(Bound::isNull)) {
             candidates.addAll(NULL_ARGUMENT_TYPES);
@@ -1442,11 +1556,7 @@ final class ExpressionBinder {
             }
             return Bound.typed(call);
         }
-        List<String> types = new ArrayList<>();
-        for (Bound a : args) {
-            types.add(a.kind() == Kind.PARAMETER ? "?" : a.isNull() ? "NULL" : a.type().sqlName());
-        }
-        throw new SqlException("No function matches " + name + "(" + String.join(", ", types) + ")", position);
+        return null;
     }
 
     /** The time of the query as microseconds since 1970-01-01 00:00:00 UTC. */

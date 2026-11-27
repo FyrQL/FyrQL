@@ -81,7 +81,7 @@ class PostgresConnectorTest {
         JdbcConnector connector = db.connector("pg");
         Schema schema = connector.catalog().schema(TableRef.of("pg", "odd"));
         assertEquals(List.of(DataType.INTEGER, DataType.DOUBLE, DataType.decimal(5, 2), DataType.VARCHAR,
-                DataType.TIMESTAMPTZ, DataType.TIME, DataType.INTERVAL, DataType.VARCHAR, DataType.VARCHAR,
+                DataType.TIMESTAMPTZ, DataType.TIME, DataType.INTERVAL, DataType.JSON, DataType.VARCHAR,
                 DataType.VARCHAR, DataType.VARCHAR, DataType.VARCHAR, DataType.BIGINT, DataType.FLOAT, DataType.DOUBLE,
                 DataType.BOOLEAN, DataType.BLOB, DataType.UUID, DataType.DATE, DataType.TIMESTAMP), schema.types());
         assertFalse(schema.fields().get(0).nullable());

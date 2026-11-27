@@ -345,7 +345,7 @@ final class ExpressionCodegen {
     }
 
     static boolean bytes(DataType type) {
-        return type == DataType.VARCHAR || type == DataType.BLOB;
+        return DataType.Scalar.isBytes(type);
     }
 
     // ---- values

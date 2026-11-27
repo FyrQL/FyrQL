@@ -411,6 +411,7 @@ class MetadataTest {
                     "FLOAT 7 7 null 0-0 false 2 null",
                     "DOUBLE 8 15 null 0-0 false 2 null",
                     "VARCHAR 12 2147483647 null 0-0 true 3 '",
+                    "JSON 12 2147483647 null 0-0 true 2 null",
                     "BOOLEAN 16 1 null 0-0 false 2 null",
                     "DATE 91 10 null 0-0 false 2 DATE '",
                     "TIME 92 15 null 6-6 false 2 TIME '",

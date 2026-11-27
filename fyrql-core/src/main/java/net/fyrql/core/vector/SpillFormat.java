@@ -405,7 +405,7 @@ public final class SpillFormat {
                 }
                 case FLOAT -> new FloatVector(getFloats(n), nulls);
                 case DOUBLE -> new DoubleVector(getDoubles(n), nulls);
-                case VARCHAR, BLOB -> {
+                case VARCHAR, JSON, BLOB -> {
                     int[] offsets = getOffsets(n);
                     yield new BytesVector(type, getBytes(offsets[n]), offsets, nulls);
                 }

@@ -63,7 +63,7 @@ class TypeRoundTripTest {
                    CAST(2.5 AS DOUBLE) AS d, CAST('123.45' AS DECIMAL(10,2)) AS dec, 'abc' AS v,
                    CAST('\\xAA\\x00' AS BLOB) AS bl, DATE '2024-02-29' AS dt,
                    TIMESTAMP '2024-02-29 12:34:56.123456' AS ts,
-                   CAST('123e4567-e89b-12d3-a456-426614174000' AS UUID) AS u
+                   CAST('123e4567-e89b-12d3-a456-426614174000' AS UUID) AS u, '{"a": 1}'::JSON AS j
             """;
 
     /** Per column: type code, type name, class, precision, scale, text. */
@@ -82,7 +82,8 @@ class TypeRoundTripTest {
             new Object[] {Types.VARBINARY, "BLOB", byte[].class, Integer.MAX_VALUE, 0, "\\xAA\\x00"},
             new Object[] {Types.DATE, "DATE", Date.class, 10, 0, "2024-02-29"},
             new Object[] {Types.TIMESTAMP, "TIMESTAMP", Timestamp.class, 26, 6, "2024-02-29 12:34:56.123456"},
-            new Object[] {Types.OTHER, "UUID", UUID.class, 36, 0, "123e4567-e89b-12d3-a456-426614174000"});
+            new Object[] {Types.OTHER, "UUID", UUID.class, 36, 0, "123e4567-e89b-12d3-a456-426614174000"},
+            new Object[] {Types.VARCHAR, "JSON", String.class, Integer.MAX_VALUE, 0, "{\"a\": 1}"});
 
     private Connection c;
     private Statement s;
@@ -124,10 +125,11 @@ class TypeRoundTripTest {
                 assertTrue(md.getColumnDisplaySize(i) >= String.valueOf(expected[5]).length(), label);
             }
             assertTrue(md.isCaseSensitive(10));
+            assertTrue(md.isCaseSensitive(15));
             assertFalse(md.isCaseSensitive(4));
             assertTrue(md.isSigned(4));
             assertFalse(md.isSigned(10));
-            assertEquals("22023", assertThrows(SQLException.class, () -> md.getColumnType(15)).getSQLState());
+            assertEquals("22023", assertThrows(SQLException.class, () -> md.getColumnType(16)).getSQLState());
             assertFalse(rs.next());
         }
     }

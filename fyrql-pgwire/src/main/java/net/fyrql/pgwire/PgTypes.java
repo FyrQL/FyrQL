@@ -125,6 +125,7 @@ final class PgTypes {
                 case FLOAT -> new PgType(FLOAT4, (short) 4, -1);
                 case DOUBLE -> new PgType(FLOAT8, (short) 8, -1);
                 case VARCHAR -> new PgType(TEXT, (short) -1, -1);
+                case JSON -> new PgType(PgTypes.JSON, (short) -1, -1);
                 case BLOB -> new PgType(BYTEA, (short) -1, -1);
                 case DATE -> new PgType(DATE, (short) 4, -1);
                 case TIME -> new PgType(TIME, (short) 8, -1);
@@ -157,6 +158,7 @@ final class PgTypes {
             case FLOAT4 -> DataType.FLOAT;
             case FLOAT8 -> DataType.DOUBLE;
             case TEXT, VARCHAR, BPCHAR, NAME -> DataType.VARCHAR;
+            case JSON, JSONB -> DataType.JSON;
             case BYTEA -> DataType.BLOB;
             case DATE -> DataType.DATE;
             case TIME -> DataType.TIME;
@@ -185,7 +187,7 @@ final class PgTypes {
             case DataType.ListType l when !l.element().isNested() -> array((List<?>) value, l.element(), zone);
             case DataType.Scalar s -> switch (s) {
                 case BOOLEAN -> (Boolean) value ? "t" : "f";
-                case TINYINT, SMALLINT, INTEGER, BIGINT, HUGEINT, VARCHAR -> value.toString();
+                case TINYINT, SMALLINT, INTEGER, BIGINT, HUGEINT, VARCHAR, JSON -> value.toString();
                 case FLOAT -> floating((Float) value, true);
                 case DOUBLE -> floating((Double) value, false);
                 case BLOB -> "\\x" + HexFormat.of().formatHex((byte[]) value);
@@ -533,7 +535,7 @@ final class PgTypes {
                 case HUGEINT -> numeric(new BigDecimal((BigInteger) value));
                 case FLOAT -> ByteBuffer.allocate(4).putFloat((Float) value).array();
                 case DOUBLE -> ByteBuffer.allocate(8).putDouble((Double) value).array();
-                case VARCHAR -> ((String) value).getBytes(charset);
+                case VARCHAR, JSON -> ((String) value).getBytes(charset);
                 case BLOB -> (byte[]) value;
                 case DATE -> ByteBuffer.allocate(4).putInt((Integer) value - DAYS_TO_2000).array();
                 case TIME -> ByteBuffer.allocate(8).putLong((Long) value).array();
@@ -682,13 +684,18 @@ final class PgTypes {
                 value = d.setScale(scale);
                 own = DataType.decimal(precision, scale);
             }
-            case TEXT, VARCHAR, BPCHAR, NAME, UNKNOWN, JSON, CHAR -> {
+            case TEXT, VARCHAR, BPCHAR, NAME, UNKNOWN, CHAR -> {
                 value = new String(bytes, charset);
                 own = DataType.VARCHAR;
             }
+            case JSON -> {
+                value = new String(bytes, charset);
+                own = DataType.JSON;
+            }
             case JSONB -> {
+                // The binary form of jsonb is a version byte and the text.
                 value = new String(bytes, 1, bytes.length - 1, charset);
-                own = DataType.VARCHAR;
+                own = DataType.JSON;
             }
             case BYTEA -> {
                 value = bytes;

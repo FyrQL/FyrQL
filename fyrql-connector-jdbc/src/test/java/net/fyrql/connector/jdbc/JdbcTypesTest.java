@@ -64,7 +64,8 @@ class JdbcTypesTest {
         assertEquals(DataType.VARCHAR, JdbcTypes.type(POSTGRESQL, Types.TIME, "timetz", 21, 6));
         assertEquals(DataType.VARCHAR, JdbcTypes.type(H2, Types.TIME_WITH_TIMEZONE, "TIME WITH TIME ZONE", 8, 0));
         assertEquals(DataType.VARCHAR, JdbcTypes.type(H2, Types.OTHER, "INTERVAL DAY TO SECOND", 0, 0));
-        assertEquals(DataType.VARCHAR, JdbcTypes.type(POSTGRESQL, Types.OTHER, "jsonb", 0, 0));
+        assertEquals(DataType.JSON, JdbcTypes.type(POSTGRESQL, Types.OTHER, "jsonb", 0, 0));
+        assertEquals(DataType.JSON, JdbcTypes.type(POSTGRESQL, Types.OTHER, "json", 0, 0));
         assertEquals(DataType.VARCHAR, JdbcTypes.type(POSTGRESQL, Types.ARRAY, "_int4", 10, 0));
     }
 
@@ -130,7 +131,7 @@ class JdbcTypesTest {
         // As in SQLite, "INT" comes first: the name contains it in "POINT".
         assertEquals(DataType.BIGINT, JdbcTypes.sqlite("FLOATING POINT"));
         assertEquals(DataType.VARCHAR, JdbcTypes.sqlite(""));
-        assertEquals(DataType.VARCHAR, JdbcTypes.sqlite("JSON"));
+        assertEquals(DataType.JSON, JdbcTypes.sqlite("JSON"));
     }
 
     @Test

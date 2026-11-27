@@ -17,6 +17,7 @@ import net.fyrql.core.value.Conversions;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.sql.ParameterMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -69,7 +70,7 @@ final class JdbcBinding {
             case HUGEINT -> statement.setBigDecimal(index, new BigDecimal((BigInteger) v));
             case FLOAT -> statement.setFloat(index, (Float) v);
             case DOUBLE -> statement.setDouble(index, (Double) v);
-            case VARCHAR -> statement.setString(index, (String) v);
+            case VARCHAR, JSON -> statement.setString(index, (String) v);
             case BLOB -> statement.setBytes(index, (byte[]) v);
             case DATE -> statement.setDate(index, ColumnReaders.date((Integer) v), utc);
             case TIMESTAMP, TIMESTAMPTZ -> statement.setTimestamp(index, ColumnReaders.timestamp((Long) v), utc);
@@ -164,6 +165,14 @@ final class JdbcBinding {
             return dialect == JdbcDialect.POSTGRESQL ? (s, i, v) -> s.setObject(i, v.toString(), Types.OTHER)
                     : (s, i, v) -> s.setString(i, v.toString());
         }
+        if (type == DataType.JSON) {
+            // PostgreSQL takes text for json only untyped; H2 reads bytes as JSON text, but a string as a JSON string.
+            return switch (dialect) {
+                case POSTGRESQL -> (s, i, v) -> s.setObject(i, v, Types.OTHER);
+                case H2 -> (s, i, v) -> s.setBytes(i, ((String) v).getBytes(StandardCharsets.UTF_8));
+                default -> (s, i, v) -> s.setString(i, (String) v);
+            };
+        }
         // The calendar is not used for the other types.
         return (s, i, v) -> bind(s, i, type, v, null);
     }
@@ -188,6 +197,7 @@ final class JdbcBinding {
             case FLOAT -> Types.REAL;
             case DOUBLE -> Types.DOUBLE;
             case VARCHAR -> Types.VARCHAR;
+            case JSON -> dialect == JdbcDialect.POSTGRESQL ? Types.OTHER : Types.VARCHAR;
             case BLOB -> Types.VARBINARY;
             case DATE -> Types.DATE;
             case TIMESTAMP -> Types.TIMESTAMP;

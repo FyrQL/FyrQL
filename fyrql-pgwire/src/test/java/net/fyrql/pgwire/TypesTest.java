@@ -195,6 +195,36 @@ class TypesTest {
         }
     }
 
+    /** JSON is json, in either format, and a parameter of json or jsonb is JSON, whose arrows PostgreSQL has. */
+    @Test
+    void jsonIsTheTypeJsonOfPostgreSql() throws SQLException {
+        for (String parameters : List.of("", "?binaryTransfer=true&prepareThreshold=-1")) {
+            Connection c = utc(parameters);
+            try (PreparedStatement ps = c.prepareStatement("SELECT CAST(? AS JSON), CAST(? AS JSON) ->> 'a',"
+                    + " ? #>> '{b,0}', ['[1]'::JSON]")) {
+                org.postgresql.util.PGobject json = new org.postgresql.util.PGobject();
+                json.setType("json");
+                json.setValue("{\"a\": \"x\"}");
+                org.postgresql.util.PGobject jsonb = new org.postgresql.util.PGobject();
+                jsonb.setType("jsonb");
+                jsonb.setValue("{\"a\": \"y\"}");
+                ps.setObject(1, json);
+                ps.setObject(2, jsonb);
+                ps.setString(3, "{\"b\": [7]}");
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    ResultSetMetaData md = rs.getMetaData();
+                    assertEquals(List.of("json", "text", "text", "_json"), List.of(md.getColumnTypeName(1),
+                            md.getColumnTypeName(2), md.getColumnTypeName(3), md.getColumnTypeName(4)), parameters);
+                    assertEquals("{\"a\": \"x\"}", rs.getString(1));
+                    assertEquals("y", rs.getString(2));
+                    assertEquals("7", rs.getString(3));
+                    assertEquals("{[1]}", rs.getString(4));
+                }
+            }
+        }
+    }
+
     @Test
     void timestampsAndDatesOfJdbcAndParametersWithoutAType() throws SQLException {
         Connection c = utc("");

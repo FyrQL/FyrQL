@@ -156,7 +156,7 @@ final class ColumnReaders {
                 double v = rs.getDouble(c);
                 return rs.wasNull() ? null : v;
             };
-            case VARCHAR -> ResultSet::getString;
+            case VARCHAR, JSON -> ResultSet::getString;
             case BLOB -> ResultSet::getBytes;
             case DATE -> (rs, c) -> {
                 LocalDate v = rs.getObject(c, LocalDate.class);
@@ -236,7 +236,7 @@ final class ColumnReaders {
             case HUGEINT -> integral(v, type);
             case FLOAT -> number(v, type).floatValue();
             case DOUBLE -> number(v, type).doubleValue();
-            case VARCHAR -> v instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : v.toString();
+            case VARCHAR, JSON -> v instanceof byte[] b ? new String(b, StandardCharsets.UTF_8) : v.toString();
             case BLOB -> v instanceof byte[] b ? b : v.toString().getBytes(StandardCharsets.UTF_8);
             case DATE -> Conversions.parseDate(text(v, type));
             case TIMESTAMP -> Conversions.parseTimestamp(text(v, type));

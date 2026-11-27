@@ -303,6 +303,10 @@ public final class TypeRules {
         if (a.equals(b)) {
             return a;
         }
+        if (a == Scalar.JSON || b == Scalar.JSON) {
+            // As in DuckDB, JSON unites with any type.
+            return Scalar.JSON;
+        }
         if (a == Scalar.BOOLEAN && b.isIntegral()) {
             return b;
         }

@@ -101,6 +101,7 @@ public final class DuckDbDialect implements Dialect {
             case TIMESTAMPTZ -> "TIMESTAMPTZ " + string(Conversions.formatTimestampTz((Long) value,
                     java.time.ZoneOffset.UTC));
             case INTERVAL -> "INTERVAL " + string(value.toString());
+            case JSON -> "CAST(" + string((String) value) + " AS JSON)";
         };
     }
 

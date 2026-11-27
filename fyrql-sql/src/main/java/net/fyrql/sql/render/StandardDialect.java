@@ -154,7 +154,7 @@ abstract class StandardDialect implements Dialect {
             case HUGEINT -> hugeIntLiteral(value);
             case FLOAT -> floating(Conversions.formatFloat((Float) value), Float.isFinite((Float) value), s);
             case DOUBLE -> floating(Conversions.formatDouble((Double) value), Double.isFinite((Double) value), s);
-            case VARCHAR -> string((String) value);
+            case VARCHAR, JSON -> string((String) value);
             case BLOB -> blobLiteral((byte[]) value);
             case DATE -> dateLiteral((Integer) value);
             case TIMESTAMP -> timestampLiteral((Long) value);

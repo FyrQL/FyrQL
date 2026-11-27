@@ -308,7 +308,7 @@ final class FyrQLResultSet implements ResultSet {
         if (wasNull) {
             return null;
         }
-        if (v instanceof BytesVector b && b.type() == DataType.VARCHAR) {
+        if (v instanceof BytesVector b && DataType.Scalar.isText(b.type())) {
             return b.getString(row);
         }
         return JdbcValues.toText(v.get(row), type(columnIndex), zone);

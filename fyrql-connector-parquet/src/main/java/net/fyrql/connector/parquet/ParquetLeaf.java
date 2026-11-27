@@ -118,7 +118,7 @@ final class ParquetLeaf {
                 case INTERVAL -> Target.INTERVAL;
                 case VARCHAR -> annotation instanceof LogicalTypeAnnotation.TimeLogicalTypeAnnotation ? Target.TIME
                         : Target.BYTES;
-                case BLOB -> Target.BYTES;
+                case BLOB, JSON -> Target.BYTES;
                 case UUID -> Target.UUID;
             };
             default -> throw new IllegalArgumentException("Not the type of a primitive column: " + type);

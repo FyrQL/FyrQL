@@ -11,6 +11,7 @@
 
 package net.fyrql.core.value;
 
+import net.fyrql.core.json.JsonWriter;
 import net.fyrql.core.type.DataType;
 import net.fyrql.core.type.DataType.Decimal;
 import net.fyrql.core.type.Schema;
@@ -45,6 +46,9 @@ public record DataGenerator(long seed, double nullRate, double edgeRate) {
     private static final List<String> STRING_PARTS = List.of(
             "a", "b", "c", "x", "y", "z", "A", "B", "Z", "0", "1", "9", " ", "%", "_", "-", ".",
             "\u00DF", "\u00E9", "\u0131", "\uD834\uDD1E");
+
+    /** The keys of random JSON objects. */
+    private static final List<String> JSON_KEYS = List.of("a", "b", "a b", "\u00E9", "");
 
     public DataGenerator {
         if (nullRate < 0 || edgeRate < 0 || nullRate + edgeRate > 1) {
@@ -174,6 +178,43 @@ public record DataGenerator(long seed, double nullRate, double edgeRate) {
                     random.nextLong(-100_000, 100_001) * 1_000_000L)
                     : Interval.of(random.nextInt(-100_000, 100_001), random.nextInt(-1_000_000, 1_000_001),
                             random.nextLong(-1_000_000_000_000_000L, 1_000_000_000_000_001L));
+            case JSON -> {
+                StringBuilder sb = new StringBuilder();
+                randomJson(random, depth, random.nextBoolean() ? "" : " ", sb);
+                yield sb.toString();
+            }
         };
+    }
+
+    /** Writes a random JSON value, with the given space after commas and colons. */
+    private static void randomJson(SplittableRandom random, int depth, String space, StringBuilder sb) {
+        switch (random.nextInt(depth > 2 ? 6 : 8)) {
+            case 0 -> sb.append(random.nextInt(-1000, 1001));
+            case 1 -> sb.append(JsonWriter.formatDouble(random.nextInt(-100_000, 100_001) / 100.0));
+            case 2 -> JsonWriter.quote(STRING_PARTS.get(random.nextInt(STRING_PARTS.size())), sb);
+            case 3 -> sb.append(random.nextBoolean());
+            case 4 -> sb.append("null");
+            case 5 -> sb.append(random.nextLong());
+            case 6 -> {
+                sb.append('[');
+                int n = random.nextInt(0, 4);
+                for (int i = 0; i < n; i++) {
+                    sb.append(i > 0 ? "," + space : "");
+                    randomJson(random, depth + 1, space, sb);
+                }
+                sb.append(']');
+            }
+            default -> {
+                sb.append('{');
+                int n = random.nextInt(0, 4);
+                for (int i = 0; i < n; i++) {
+                    sb.append(i > 0 ? "," + space : "");
+                    JsonWriter.quote(JSON_KEYS.get(random.nextInt(JSON_KEYS.size())), sb);
+                    sb.append(':').append(space);
+                    randomJson(random, depth + 1, space, sb);
+                }
+                sb.append('}');
+            }
+        }
     }
 }

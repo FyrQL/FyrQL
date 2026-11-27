@@ -258,7 +258,7 @@ final class Metadata {
                 case HUGEINT -> Types.NUMERIC;
                 case FLOAT -> Types.REAL;
                 case DOUBLE -> Types.DOUBLE;
-                case VARCHAR -> Types.VARCHAR;
+                case VARCHAR, JSON -> Types.VARCHAR;
                 case BLOB -> Types.VARBINARY;
                 case DATE -> Types.DATE;
                 case TIMESTAMP -> Types.TIMESTAMP;
@@ -290,7 +290,7 @@ final class Metadata {
                 case UUID -> 36;
                 case TIME -> 15;
                 case TIMESTAMPTZ -> 32;
-                case VARCHAR, BLOB, INTERVAL -> Integer.MAX_VALUE;
+                case VARCHAR, JSON, BLOB, INTERVAL -> Integer.MAX_VALUE;
             };
             default -> null;
         };

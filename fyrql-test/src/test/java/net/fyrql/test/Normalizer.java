@@ -87,7 +87,7 @@ public final class Normalizer {
                 case HUGEINT -> v instanceof BigInteger b ? b : new BigInteger(v.toString());
                 case FLOAT -> ((Number) v).floatValue();
                 case DOUBLE -> ((Number) v).doubleValue();
-                case VARCHAR -> v.toString();
+                case VARCHAR, JSON -> v.toString();
                 case BLOB -> v instanceof Blob b ? b.getBytes(1, (int) b.length()) : (byte[]) v;
                 case DATE -> v instanceof LocalDate d ? Math.toIntExact(d.toEpochDay())
                         : Math.toIntExact(((java.sql.Date) v).toLocalDate().toEpochDay());

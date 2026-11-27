@@ -100,7 +100,8 @@ final class RegexFunctions {
 
     /**
      * Requires the argument at a position to be a constant, as DuckDB
-     * requires the options and the group, and checks options.
+     * requires the options and the group, and checks options, which as in
+     * DuckDB may be {@code NULL} only for {@code regexp_replace}.
      *
      * @throws IllegalArgumentException if it is no constant, or no valid options
      */
@@ -113,6 +114,9 @@ final class RegexFunctions {
             value = Expressions.constantValue(arguments.get(at));
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("The " + what + " of a regular expression must be a constant", e);
+        }
+        if (what.equals("options") && value == null && !replace) {
+            throw new IllegalArgumentException("Regex options field must not be NULL");
         }
         if (what.equals("options") && value != null) {
             options((String) value, replace);

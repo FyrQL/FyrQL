@@ -221,6 +221,36 @@ class SpillingJoinTest {
     }
 
     @Test
+    void anEmptyProbeSideKeepsTheBuildRowsOfARightOrFullJoin() {
+        SplittableRandom random = new SplittableRandom(20261031);
+        try (SpillDirectory spill = new SpillDirectory(temp)) {
+            List<Object[]> buildRows = rows(random, 3000, 1500, false);
+            PlanNode.Scan probe = source.table("empty", P, List.of(), new int[] {0});
+            PlanNode.Scan build = source.table("build", B, buildRows, splits(random, buildRows.size()));
+            long total = Batches.estimateBytes(Batch.ofRows(B, buildRows));
+            for (JoinType type : List.of(JoinType.RIGHT, JoinType.FULL, JoinType.LEFT)) {
+                for (boolean condition : new boolean[] {false, true}) {
+                    PlanNode.Join j = join(probe, build, List.of(0), type, condition);
+                    List<List<Object>> expected = run(j, Long.MAX_VALUE, null);
+                    assertEquals(type == JoinType.LEFT ? 0 : buildRows.size(), expected.size(), type + " in memory");
+                    assertRows(expected, run(j, total / 4, spill), type + (condition ? " with a condition" : ""));
+                }
+            }
+            // On workers: below the join, an inner join with an empty build side leaves the probe side empty, and
+            // the chain must still run for the join on disk to emit its unmatched build rows.
+            PlanNode.Scan rows = source.table("rows", P, rows(random, 500, 50, false), new int[] {200, 300});
+            PlanNode.Scan none = source.table("none", B, List.of(), new int[] {0});
+            for (JoinType type : List.of(JoinType.RIGHT, JoinType.FULL)) {
+                PlanNode.Join inner = new PlanNode.Join(rows, none, List.of(0), List.of(0), JoinType.INNER);
+                PlanNode.Join j = new PlanNode.Join(inner, build, List.of(0), List.of(0), type);
+                List<List<Object>> expected = run(j, Long.MAX_VALUE, null, 4, true);
+                assertEquals(buildRows.size(), expected.size(), type + " in memory");
+                assertRows(expected, run(j, total / 4, spill, 4, true), type + " over an empty inner join, 4 threads");
+            }
+        }
+    }
+
+    @Test
     void joinsOfJoinsSpillToo() {
         SplittableRandom random = new SplittableRandom(7);
         List<Object[]> probeRows = rows(random, 5000, 600, false);

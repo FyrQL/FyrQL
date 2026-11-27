@@ -293,6 +293,24 @@ class DocumentationExampleTest {
     }
 
     @Test
+    void theJsonExampleRuns() {
+        List<String> printed = new ArrayList<>();
+        try (FyrQL engine = FyrQL.builder().build()) {
+            // From here on as in the documents.
+            String sql = """
+                    SELECT p ->> 'name' AS name, p -> 'tags' ->> 0 AS first_tag,
+                           json_array_length(p, '$.tags') AS tags, p -> 'price' AS price
+                    FROM (VALUES ('{"name": "lamp", "tags": ["home", "light"], "price": 19.5}'::JSON),
+                                 ('{"name": "desk", "tags": []}'::JSON)) AS products(p)
+                    ORDER BY name""";
+            for (Object[] row : engine.rows(sql)) {
+                printed.add(Arrays.toString(row));
+            }
+        }
+        assertEquals(List.of("[desk, null, 0, null]", "[lamp, home, 2, 19.5]"), printed);
+    }
+
+    @Test
     void theIcebergExampleRuns() throws IOException {
         IcebergTestTables tables = IcebergTestTables.shared();
         Path orders = tables.copy("branch", data.resolve("warehouse/db/orders"));

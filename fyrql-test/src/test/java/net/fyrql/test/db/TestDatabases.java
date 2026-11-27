@@ -125,6 +125,7 @@ public final class TestDatabases {
             case TIME -> "TIME";
             case TIMESTAMPTZ -> timestamp;
             case INTERVAL -> "VARCHAR(64)";
+            case JSON -> "VARCHAR(100)";
             case HUGEINT -> throw new IllegalArgumentException("No type for HUGEINT");
         };
     }

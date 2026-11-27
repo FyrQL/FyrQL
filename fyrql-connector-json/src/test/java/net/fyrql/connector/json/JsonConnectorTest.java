@@ -122,7 +122,7 @@ class JsonConnectorTest {
         assertEquals(List.of("events", "orders", "packed"), c.catalog().tables("main"));
         Schema orders = c.catalog().schema(TableRef.of("js", "orders"));
         assertEquals("id BIGINT, customer STRUCT(\"name\" VARCHAR, tags VARCHAR[]), items STRUCT(sku VARCHAR, qty BIGINT)[], "
-                + "day DATE, at TIMESTAMP, price DOUBLE, big HUGEINT, id2 UUID, any VARCHAR, ok BOOLEAN",
+                + "day DATE, at TIMESTAMP, price DOUBLE, big HUGEINT, id2 UUID, any JSON, ok BOOLEAN",
                 JsonSchemaInferenceTest.describe(orders));
         List<List<Object>> rows = read(c, "orders", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
         assertEquals(List.of(1L, List.of("Ann", List.of("a", "b")), List.of(List.of("x", 2L)), day("2024-01-02"),

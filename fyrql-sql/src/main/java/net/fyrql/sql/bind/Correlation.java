@@ -124,7 +124,6 @@ final class Correlation implements Scope.Outer {
         Expression placeholder = new Expression.Column(PLACEHOLDER + i, value.type());
         return new Scope.Resolved(new Scope.Column(null, name.get(name.size() - 1), placeholder, false), List.of());
     }
-
     /**
      * Resolves the names of the clauses of the subquery other than
      * {@code WHERE}, which may not reference the query around it; a name

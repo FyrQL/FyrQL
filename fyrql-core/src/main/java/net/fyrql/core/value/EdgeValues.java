@@ -120,6 +120,8 @@ public final class EdgeValues {
                     Interval.ofMicros(-1), Interval.of(1, -30, 0), Interval.of(-1, 2, -3_600_000_000L),
                     Interval.of(1_000_000, 0, 0), Interval.ofDays(-1_000_000),
                     Interval.ofMicros(86_400_000_000L * 365 * 1000));
+            case JSON -> List.of("null", "0", "-0", "1.5", "\"\"", "\"a\\u00e9\"", "[]", "{}", "[1, [2, null]]",
+                    "{\"a\": 1, \"a\": [true]}", " { \"b\" : \"x\" } ", "1e400", "18446744073709551616");
         };
     }
 

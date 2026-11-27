@@ -44,7 +44,7 @@ import java.util.TreeMap;
  * other {@code TIME} is {@code VARCHAR} with the text DuckDB shows;
  * {@code INTERVAL} on a {@code FIXED_LEN_BYTE_ARRAY(12)} is
  * {@code INTERVAL};</li>
- * <li>{@code STRING}, {@code ENUM} and {@code JSON} are {@code VARCHAR};
+ * <li>{@code STRING} and {@code ENUM} are {@code VARCHAR}, {@code JSON} is {@code JSON};
  * other byte arrays, {@code BSON} among them, are {@code BLOB};
  * {@code UUID} is {@code UUID}; {@code FLOAT16} is {@code FLOAT};
  * {@code DECIMAL(p,s)} on any physical type is {@code DECIMAL(p,s)} up to a
@@ -154,6 +154,8 @@ final class ParquetSchemas {
                 case DOUBLE -> Types.primitive(PrimitiveTypeName.DOUBLE, repetition).named(name);
                 case VARCHAR -> Types.primitive(PrimitiveTypeName.BINARY, repetition)
                         .as(LogicalTypeAnnotation.stringType()).named(name);
+                case JSON -> Types.primitive(PrimitiveTypeName.BINARY, repetition)
+                        .as(LogicalTypeAnnotation.jsonType()).named(name);
                 case BLOB -> Types.primitive(PrimitiveTypeName.BINARY, repetition).named(name);
                 case DATE -> Types.primitive(PrimitiveTypeName.INT32, repetition)
                         .as(LogicalTypeAnnotation.dateType()).named(name);
@@ -284,7 +286,7 @@ final class ParquetSchemas {
             case BINARY -> switch (annotation) {
                 case LogicalTypeAnnotation.StringLogicalTypeAnnotation s -> DataType.VARCHAR;
                 case LogicalTypeAnnotation.EnumLogicalTypeAnnotation e -> DataType.VARCHAR;
-                case LogicalTypeAnnotation.JsonLogicalTypeAnnotation j -> DataType.VARCHAR;
+                case LogicalTypeAnnotation.JsonLogicalTypeAnnotation j -> DataType.JSON;
                 case null, default -> DataType.BLOB;
             };
             case FIXED_LEN_BYTE_ARRAY -> switch (annotation) {

@@ -279,7 +279,7 @@ class HttpConnectorTest {
     @Test
     void anEmptyArrayIsTheColumnJsonWithoutRows() {
         try (HttpConnector c = HttpConnector.builder("api").table("empty", url("/empty")).build()) {
-            assertEquals("json VARCHAR", columns(c, "empty"));
+            assertEquals("json JSON", columns(c, "empty"));
             assertEquals(List.of(), read(c, "empty", 0));
         }
     }

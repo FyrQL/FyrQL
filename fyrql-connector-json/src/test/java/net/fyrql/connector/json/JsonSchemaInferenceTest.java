@@ -86,10 +86,10 @@ class JsonSchemaInferenceTest {
     @Test
     void valuesOfNoSingleTypeAreRawJsonText() {
         for (String other : List.of("'x'", "true", "{'x': 1}", "[1, 2]")) {
-            assertEquals("a VARCHAR", columns("[{'a': 1}, {'a': " + other + "}]"), other);
+            assertEquals("a JSON", columns("[{'a': 1}, {'a': " + other + "}]"), other);
         }
-        assertEquals("a VARCHAR", columns("[{'a': null}, {'a': null}]"));
-        assertEquals("a VARCHAR", columns("[{'a': []}, {'a': {'x': 1}}]"));
+        assertEquals("a JSON", columns("[{'a': null}, {'a': null}]"));
+        assertEquals("a JSON", columns("[{'a': []}, {'a': {'x': 1}}]"));
         JsonLayout layout = layout("[{'a': 1}, {'a': 'x'}]", JsonOptions.DEFAULT);
         assertTrue(layout.shape(0) instanceof JsonShape.Json);
         assertFalse(layout(("[{'a': 'x'}]"), JsonOptions.DEFAULT).shape(0) instanceof JsonShape.Json);
@@ -99,11 +99,11 @@ class JsonSchemaInferenceTest {
     void arraysAreListsOfTheTypeOfAllTheirElements() {
         assertEquals("a DOUBLE[]", columns("[{'a': [1, 2.5]}, {'a': [null]}]"));
         assertEquals("a BIGINT[]", columns("[{'a': [1, null, 2]}, {'a': null}, {'a': []}]"));
-        assertEquals("a VARCHAR[]", columns("[{'a': [1, 'x']}]"));
-        assertEquals("a VARCHAR[]", columns("[{'a': []}, {'a': []}]"));
+        assertEquals("a JSON[]", columns("[{'a': [1, 'x']}]"));
+        assertEquals("a JSON[]", columns("[{'a': []}, {'a': []}]"));
         assertEquals("a BIGINT[][]", columns("[{'a': [[]]}, {'a': [[1]]}]"));
         assertEquals("a DOUBLE[][]", columns("[{'a': [[1], [2.5]]}]"));
-        assertEquals("a VARCHAR[]", columns("[{'a': [[1], 'x']}]"));
+        assertEquals("a JSON[]", columns("[{'a': [[1], 'x']}]"));
         assertEquals("b BOOLEAN[]", columns("[{'b': [true, false, null]}]"));
     }
 
@@ -116,7 +116,7 @@ class JsonSchemaInferenceTest {
         assertEquals("a STRUCT(x BIGINT)[]", columns("[{'a': [{}]}, {'a': [{'x': 1}]}]"));
         assertEquals("a STRUCT(x BIGINT, y BIGINT)[]", columns("[{'a': [{'x': 1}, {'y': 2}]}]"));
         assertEquals("a STRUCT(x BIGINT)", columns("[{'a': {}}, {'a': {'x': 1}}]"));
-        assertEquals("a MAP(VARCHAR, VARCHAR)", columns("[{'a': {}}, {'a': {}}]"));
+        assertEquals("a MAP(VARCHAR, JSON)", columns("[{'a': {}}, {'a': {}}]"));
     }
 
     @Test
@@ -143,7 +143,7 @@ class JsonSchemaInferenceTest {
         assertEquals("m STRUCT(k0 BIGINT, k1 BIGINT, k2 BIGINT, k3 BIGINT, k4 BIGINT)",
                 columns(objects(5, i -> "{'m': {'k" + i + "': " + i + "}}")));
         assertEquals("json MAP(VARCHAR, BIGINT)", columns(objects(20, i -> "{'k" + i + "': " + i + "}")));
-        assertEquals("m MAP(VARCHAR, VARCHAR)",
+        assertEquals("m MAP(VARCHAR, JSON)",
                 columns(objects(20, i -> "{'m': {'k" + i + "': " + (i % 2 == 0 ? "'s'" : "1") + "}}")));
         assertEquals("m MAP(VARCHAR, VARCHAR), n BIGINT", columns(objects(20, i -> "{'m': {'k" + i + "': 's'}, 'n': 1}")));
         assertEquals("m STRUCT(k0 BIGINT, k1 BIGINT, k2 BIGINT, k3 BIGINT, k4 BIGINT, k5 BIGINT, k6 BIGINT, "
@@ -206,12 +206,12 @@ class JsonSchemaInferenceTest {
         assertEquals("json VARCHAR", columns("['a', 'b']"));
         assertEquals("json BIGINT[]", columns("[[1, 2], [3]]"));
         assertEquals("json BIGINT", columns("1\n2"));
-        assertEquals("json VARCHAR", columns("[{'a': 1}, 2]"));
+        assertEquals("json JSON", columns("[{'a': 1}, 2]"));
         assertTrue(layout("[{'a': 1}, 2]", JsonOptions.DEFAULT).shape(0) instanceof JsonShape.Json);
         assertFalse(layout("[{'a': 1}, 2]", JsonOptions.DEFAULT).records());
-        assertEquals("json VARCHAR", columns(""));
-        assertEquals("json VARCHAR", columns("  \n "));
-        assertEquals("json VARCHAR", columns("[]"));
+        assertEquals("json JSON", columns(""));
+        assertEquals("json JSON", columns("  \n "));
+        assertEquals("json JSON", columns("[]"));
         // DuckDB reads a sequence of arrays as such in the format auto; FyrQL reads an input that starts with an
         // array as one array of records, which saves reading the whole input to see whether more follows.
         assertEquals("json STRUCT(a BIGINT)[]", columns("[{'a': 1}]\n[{'a': 2}]",
@@ -296,7 +296,7 @@ class JsonSchemaInferenceTest {
         assertEquals(List.of(List.of("id BIGINT"), List.of(2L)), pointed(page, "/data/1", JsonOptions.DEFAULT));
         assertEquals(List.of(List.of("a/b VARCHAR"), List.of("x")), pointed("{'v': [{'a/b': 'x'}]}", "/v",
                 JsonOptions.DEFAULT));
-        assertEquals(List.of(List.of("json VARCHAR")), pointed("{'v': []}", "/v", JsonOptions.DEFAULT));
+        assertEquals(List.of(List.of("json JSON")), pointed("{'v': []}", "/v", JsonOptions.DEFAULT));
         assertEquals(List.of(List.of("json BIGINT[]"), List.of(List.of(1L, 2L))), pointed("{'v': [1, 2]}", "/v",
                 JsonOptions.DEFAULT.withFormat(JsonFormat.NEWLINE_DELIMITED)));
         assertEquals(List.of(List.of("k BIGINT"), List.of(1L)), pointed("{'a~b': {'c/d': [{'k': 1}]}}", "/a~0b/c~1d",

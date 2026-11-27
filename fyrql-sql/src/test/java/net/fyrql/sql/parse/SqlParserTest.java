@@ -643,6 +643,52 @@ class SqlParserTest {
         assertEquals("Empty query", error("").reason());
     }
 
+    /** Parses with the grammar of complex expressions, which reads a JSON path up to a comparison. */
+    private static String printComplex(String sql) {
+        SourceText source = SourceText.of(sql);
+        try {
+            net.sf.jsqlparser.statement.Statements statements = net.sf.jsqlparser.parser.CCJSqlParserUtil
+                    .newParser(source.text()).withAllowComplexParsing(true).Statements();
+            return SqlPrinter.print((Query) new JSqlParserAdapter(source, false).statement(statements.get(0), false));
+        } catch (net.sf.jsqlparser.parser.ParseException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    void jsonArrowsBindAsInDuckDbWithEitherGrammar() {
+        Map<String, String> expected = new java.util.LinkedHashMap<>();
+        expected.put("SELECT j ->> 'a' = 'x'", "SELECT ((j ->> 'a') = 'x')");
+        expected.put("SELECT j -> 'a' = 'x'", "SELECT ((j -> 'a') = 'x')");
+        expected.put("SELECT j -> 'a' -> 0 ->> 'b'", "SELECT (((j -> 'a') -> 0) ->> 'b')");
+        expected.put("SELECT j ->> 'a' || 'x'", "SELECT ((j ->> 'a') || 'x')");
+        expected.put("SELECT 'x' || j ->> 'a'", "SELECT (('x' || j) ->> 'a')");
+        expected.put("SELECT j ->> 'a' + 1", "SELECT (j ->> ('a' + 1))");
+        expected.put("SELECT (j ->> 'a')::INTEGER", "SELECT CAST((j ->> 'a') AS INTEGER)");
+        expected.put("SELECT j ->> 'a' = '1' AND j ->> 't' = 'true'",
+                "SELECT (((j ->> 'a') = '1') AND ((j ->> 't') = 'true'))");
+        expected.put("SELECT j ->> 'a' LIKE '1%'", "SELECT ((j ->> 'a') LIKE '1%')");
+        expected.put("SELECT j ->> 'a' IS NULL", "SELECT ((j ->> 'a') IS NULL)");
+        expected.put("SELECT j ->> 'a' IN ('1')", "SELECT ((j ->> 'a') IN ('1'))");
+        expected.put("SELECT j ->> 'a' BETWEEN '0' AND '2'", "SELECT ((j ->> 'a') BETWEEN '0' AND '2')");
+        expected.put("SELECT j #> '{b,0}' = '1'", "SELECT ((j #> '{b,0}') = '1')");
+        expected.put("SELECT j #>> '{b}' || 'x'", "SELECT ((j #>> '{b}') || 'x')");
+        expected.put("SELECT j -> ['a', 'b']", "SELECT (j -> list_value('a', 'b'))");
+        expected.put("SELECT j -> (-1)", "SELECT (j -> (-1))");
+        expected.forEach((sql, printed) -> {
+            assertEquals(printed, print(sql), sql);
+            assertEquals(printed, printComplex(sql), sql);
+        });
+    }
+
+    @Test
+    void jsonFunctionsOfSqlJsonAreTheFunctionsOfDuckDb() {
+        assertEquals("SELECT json_object('a', 1, 'b', s), json_array(1, 'x'), json_exists(j, '$.a'), json_object()",
+                print("SELECT json_object('a', 1, 'b', s), json_array(1, 'x'), json_exists(j, '$.a'), json_object()"));
+        assertEquals("Not supported: ON NULL in a JSON function",
+                error("SELECT json_object('a', 1 ABSENT ON NULL)").reason());
+    }
+
     @Test
     void aReservedWordAsANameIsNamedInTheError() {
         SqlException e = error("SELECT * FROM csv.t");

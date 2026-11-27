@@ -291,6 +291,35 @@ class JdbcWriterTest {
         }
     }
 
+    /** A JSON column of H2 is written and read as JSON text and keeps the type {@code JSON} of H2. */
+    @Test
+    void jsonColumnsOfH2RoundTrip() throws SQLException {
+        TestDatabase db = TestDatabase.create(JdbcDialect.H2);
+        JdbcConnector connector = db.connector("db");
+        try (FyrQL engine = FyrQL.builder().register(connector).build()) {
+            assertEquals(3, engine.update("CREATE TABLE db.docs AS SELECT * FROM (VALUES (1, '{\"a\":[1,2]}'::JSON),"
+                    + " (2, NULL), (3, '\"x\"'::JSON)) v(id, j)"));
+            assertEquals(1, engine.update("INSERT INTO db.docs VALUES (4, json_object('b', 'it''s'))"));
+            assertEquals("JSON", engine.plan("SELECT j FROM db.docs").schema().type(0).sqlName());
+            List<Object[]> rows = engine.rows("SELECT id, j, j -> 'a' -> 1, j ->> 'b' FROM db.docs ORDER BY id");
+            assertEquals(Arrays.asList(1, "{\"a\":[1,2]}", "2", null), Arrays.asList(rows.get(0)));
+            assertEquals(Arrays.asList(2, null, null, null), Arrays.asList(rows.get(1)));
+            assertEquals(Arrays.asList(3, "\"x\"", null, null), Arrays.asList(rows.get(2)));
+            assertEquals(Arrays.asList(4, "{\"b\":\"it's\"}", null, "it's"), Arrays.asList(rows.get(3)));
+            // A comparison of JSON stays in FyrQL: databases compare JSON otherwise, if at all.
+            assertEquals(List.of(3), engine.rows("SELECT id FROM db.docs WHERE j = '\"x\"'").stream()
+                    .map(r -> r[0]).toList());
+            String last = connector.statements().get(connector.statements().size() - 1);
+            assertFalse(last.contains("WHERE"), last);
+        }
+        try (Connection c = db.connect(); Statement s = c.createStatement();
+                ResultSet rs = s.executeQuery("SELECT \"j\" FROM \"docs\" WHERE \"id\" = 3")) {
+            assertTrue(rs.next());
+            assertEquals("JSON", rs.getMetaData().getColumnTypeName(1));
+            assertEquals("\"x\"", rs.getString(1));
+        }
+    }
+
     /** A primary key of {@code CREATE TABLE} is the database's, which then refuses a key twice. */
     @ParameterizedTest
     @EnumSource(names = {"H2", "SQLITE", "GENERIC"})

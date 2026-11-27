@@ -43,10 +43,11 @@ import java.util.Locale;
  * {@code TIMESTAMP WITH LOCAL TIME ZONE}, is {@code TIMESTAMP WITH TIME
  * ZONE}, see {@link #withTimeZone};</li>
  * <li>PostgreSQL's {@code interval} is {@code INTERVAL};</li>
- * <li>a type named {@code uuid} is {@code UUID};</li>
+ * <li>a type named {@code uuid} is {@code UUID}, one named {@code json} or
+ * {@code jsonb} is {@code JSON};</li>
  * <li>everything else, such as {@code TIME WITH TIME ZONE}, the intervals
- * of other databases, JSON or arrays, is {@code VARCHAR}, read as the
- * driver writes it as a string.</li>
+ * of other databases or arrays, is {@code VARCHAR}, read as the driver
+ * writes it as a string.</li>
  * </ul>
  * SQLite has no types but the name a column was declared with. The name
  * is read as FyrQL reads a type name, except that {@code INTEGER} and
@@ -81,6 +82,9 @@ final class JdbcTypes {
         }
         if (name.equals("UUID")) {
             return DataType.UUID;
+        }
+        if (name.equals("JSON") || name.equals("JSONB")) {
+            return DataType.JSON;
         }
         if (dialect == JdbcDialect.POSTGRESQL && name.equals("INTERVAL")) {
             return DataType.INTERVAL;
