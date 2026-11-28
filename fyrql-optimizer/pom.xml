@@ -17,7 +17,7 @@
 	<parent>
 		<groupId>io.github.fyrql</groupId>
 		<artifactId>fyrql</artifactId>
-		<version>0.24.0</version>
+		<version>0.24.5</version>
 	</parent>
 
 	<artifactId>fyrql-optimizer</artifactId>
@@ -26,6 +26,9 @@
 
 	<properties>
 		<fyrql.module.name>net.fyrql.optimizer</fyrql.module.name>
+		<!-- Internal classes only: the profile release packs a README instead of the Javadoc. -->
+		<maven.javadoc.skip>true</maven.javadoc.skip>
+		<fyrql.javadoc.placeholder>${project.basedir}/../.github/release/placeholder</fyrql.javadoc.placeholder>
 	</properties>
 
 	<dependencies>

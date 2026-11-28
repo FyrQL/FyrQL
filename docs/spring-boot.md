@@ -11,14 +11,17 @@ and the connectors of its sources; Spring Boot it brings itself, in its own vers
 <dependency>
     <groupId>io.github.fyrql</groupId>
     <artifactId>fyrql-spring-boot-starter</artifactId>
-    <version>0.24.0</version>
+    <version>0.24.5</version>
 </dependency>
 <dependency>
     <groupId>io.github.fyrql</groupId>
     <artifactId>fyrql-connector-jdbc</artifactId>
-    <version>0.24.0</version>
+    <version>0.24.5</version>
 </dependency>
 ```
+
+With the BOM `fyrql-bom` imported, as [Getting started](getting-started.md#what-you-need)
+shows, the versions are left out.
 
 The keys under `fyrql` take the form of the [configuration
 file](manual.md#configuration-file), with the settings under `engine`, the sources under

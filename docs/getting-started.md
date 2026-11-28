@@ -27,42 +27,54 @@ few minutes. The [manual](manual.md) has the details of every step; the
 
 ## What you need
 
-*2 minutes.* FyrQL needs Java 21 or later. Until it is published, build it once and
-install its modules into the local Maven repository; the Maven wrapper fetches Maven
-itself:
+*2 minutes.* FyrQL needs Java 21 or later. An application imports the BOM `fyrql-bom`,
+which sets the versions of all modules, and then depends on the engine, the connectors of
+its sources and, for compiled code, `fyrql-codegen`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.fyrql</groupId>
+            <artifactId>fyrql-bom</artifactId>
+            <version>0.24.5</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+<dependencies>
+    <dependency>
+        <groupId>io.github.fyrql</groupId>
+        <artifactId>fyrql-engine</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>io.github.fyrql</groupId>
+        <artifactId>fyrql-connector-csv</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>io.github.fyrql</groupId>
+        <artifactId>fyrql-connector-memory</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>io.github.fyrql</groupId>
+        <artifactId>fyrql-codegen</artifactId>
+    </dependency>
+</dependencies>
+```
+
+With Gradle, that is `implementation(platform("io.github.fyrql:fyrql-bom:0.24.5"))` and
+then each module without a version, as in `implementation("io.github.fyrql:fyrql-engine")`.
+The other connectors are `fyrql-connector-json`, `-parquet`, `-xlsx`, `-iceberg`, `-s3`,
+`-http`, `-odata` and `-jdbc`; [Modules](manual.md#modules) lists all modules.
+
+The modules are on Maven Central from version 1.0.0 on. Until then, and for a version of
+your own, build them from the sources once and install them into the local Maven
+repository; the Maven wrapper fetches Maven itself:
 
 ```
 ./mvnw -B -ntp install -DskipTests
 ```
-
-An application then depends on the engine, the connectors of its sources and, for
-compiled code, `fyrql-codegen`:
-
-```xml
-<dependency>
-    <groupId>io.github.fyrql</groupId>
-    <artifactId>fyrql-engine</artifactId>
-    <version>0.24.0</version>
-</dependency>
-<dependency>
-    <groupId>io.github.fyrql</groupId>
-    <artifactId>fyrql-connector-csv</artifactId>
-    <version>0.24.0</version>
-</dependency>
-<dependency>
-    <groupId>io.github.fyrql</groupId>
-    <artifactId>fyrql-connector-memory</artifactId>
-    <version>0.24.0</version>
-</dependency>
-<dependency>
-    <groupId>io.github.fyrql</groupId>
-    <artifactId>fyrql-codegen</artifactId>
-    <version>0.24.0</version>
-</dependency>
-```
-
-The other connectors are `fyrql-connector-json`, `-parquet`, `-xlsx`, `-iceberg`, `-s3`,
-`-http`, `-odata` and `-jdbc`; [Modules](manual.md#modules) lists all modules.
 
 ## Your first query
 
@@ -531,7 +543,9 @@ URL share one engine and its tables in memory; the last one to close closes it, 
 `closeDelay` keeps it open for a while, such as `closeDelay=5m`, or for good with `-1`.
 
 For DBeaver and other tools, `fyrql-jdbc-all` holds the driver with the engine and all
-connectors in one JAR, built as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
+connectors in one JAR. From version 1.0.0 on, it is on Maven Central, as
+`https://repo1.maven.org/maven2/io/github/fyrql/fyrql-jdbc-all/<version>/fyrql-jdbc-all-<version>.jar`;
+until then, this builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
 
 ```
 ./mvnw -B -ntp clean package -pl fyrql-jdbc-all -am -DskipTests
@@ -539,8 +553,9 @@ connectors in one JAR, built as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.
 
 In the Driver Manager of DBeaver, a new driver gets the class name
 `net.fyrql.jdbc.FyrQLDriver`, the URL template `jdbc:fyrql:?config={file}` without user
-and password, and as libraries the JAR and the JDBC drivers of the databases that the
-configuration file names. A connection with that driver then asks for the file. A
+and password, and as libraries the JAR, or the artifact
+`io.github.fyrql:fyrql-jdbc-all:<version>` of Maven Central, and the JDBC drivers of the
+databases that the configuration file names. A connection with that driver then asks for the file. A
 connection is always in auto-commit: each statement takes effect at once, and `commit` and
 `rollback` do nothing, so DBeaver stays in auto-commit, its default. The rows of a table
 with a primary key can be edited in the grid of DBeaver.
@@ -572,6 +587,11 @@ executable JAR with the engine and all connectors, which this builds and starts 
 ./mvnw -B -ntp clean package -pl fyrql-flight-sql-all -am -DskipTests
 java -jar fyrql-flight-sql-all/target/fyrql-flight-sql-all-<version>.jar fyrql.yaml
 ```
+
+From version 1.0.0 on, the JAR is on Maven Central as
+`io/github/fyrql/fyrql-flight-sql-all/<version>/fyrql-flight-sql-all-<version>.jar` below
+`https://repo1.maven.org/maven2/`, and the server is an image of Docker as well, as
+[Docker](manual.md#docker) describes.
 
 The server listens on `127.0.0.1:32010` and takes every client there; a section `server`
 in the file sets another address, users and passwords or a token, and TLS. Statements of
@@ -617,6 +637,9 @@ this builds and starts on the same `fyrql.yaml`:
 java -jar fyrql-pgwire-all/target/fyrql-pgwire-all-<version>.jar fyrql.yaml
 ```
 
+As the Flight SQL server, it is on Maven Central from version 1.0.0 on, as
+`fyrql-pgwire-all-<version>.jar`, and an image of Docker ([Docker](pgwire.md#docker)).
+
 The server listens on `127.0.0.1:5433` and takes every client there; a section `pgwire`
 in the file sets another address, users and passwords, and TLS, and the limits of the
 Flight SQL server apply as well. Each source is a database, here `files`, and psql
@@ -659,13 +682,12 @@ More: [PostgreSQL wire protocol server](pgwire.md), [psql](pgwire.md#psql),
 
 *Optional, 3 minutes more.* In an application of Spring Boot 4, the starter makes the
 engine a bean, configured in `application.yml`. Besides the connectors of the sources,
-the application depends on
+the application depends, with the BOM of [What you need](#what-you-need), on
 
 ```xml
 <dependency>
     <groupId>io.github.fyrql</groupId>
     <artifactId>fyrql-spring-boot-starter</artifactId>
-    <version>0.24.0</version>
 </dependency>
 ```
 

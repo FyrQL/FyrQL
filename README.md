@@ -173,6 +173,16 @@ FyrQL is meant for Java applications and JDBC tools that query data across datab
 files and services in plain Java: any JDBC driver, connectors written in Java, and no
 native libraries or extensions to load.
 
+## Using it
+
+From version 1.0.0 on, FyrQL is on Maven Central with the group `io.github.fyrql`. An
+application imports the BOM `fyrql-bom`, which sets the versions of all modules, and
+depends on `fyrql-engine` and the connectors of its sources; [What you
+need](docs/getting-started.md#what-you-need) shows the POM. The JDBC driver and both
+servers come as JARs with everything as well, and the servers as images of Docker. Until
+1.0.0, the build below installs the modules into the local Maven repository with
+`./mvnw -B -ntp install -DskipTests`.
+
 ## Building
 
 Java 21 or later is required; the Maven wrapper fetches Maven itself.

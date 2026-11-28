@@ -17,7 +17,7 @@
 	<parent>
 		<groupId>io.github.fyrql</groupId>
 		<artifactId>fyrql</artifactId>
-		<version>0.24.0</version>
+		<version>0.24.5</version>
 	</parent>
 
 	<artifactId>fyrql-test</artifactId>
@@ -26,15 +26,17 @@
 
 	<properties>
 		<fyrql.module.name>net.fyrql.test</fyrql.module.name>
+		<maven.deploy.skip>true</maven.deploy.skip>
 		<!-- Whether the tests start databases in Docker; the profile containers sets it. -->
 		<fyrql.test.containers>false</fyrql.test.containers>
 		<!-- Where the TPC-H tests write their files, one directory per scale factor, kept from run to run. -->
 		<fyrql.tpch.dir>${project.build.directory}/tpch</fyrql.tpch.dir>
 		<!--
 		  Whether the runs codegen-always and no-pushdown are skipped, so that a selection through -Dtest= runs only
-		  once: -Dfyrql.test.extra.skip=true.
+		  once: -Dfyrql.test.extra.skip=true. Their own skipTests would win over -DskipTests, so they follow it.
 		-->
-		<fyrql.test.extra.skip>false</fyrql.test.extra.skip>
+		<skipTests>false</skipTests>
+		<fyrql.test.extra.skip>${skipTests}</fyrql.test.extra.skip>
 	</properties>
 
 	<dependencies>

@@ -17,7 +17,7 @@
 
 	<groupId>io.github.fyrql</groupId>
 	<artifactId>fyrql</artifactId>
-	<version>0.24.0</version>
+	<version>0.24.5</version>
 	<packaging>pom</packaging>
 
 	<name>FyrQL</name>
@@ -52,6 +52,7 @@
 	</scm>
 
 	<modules>
+		<module>fyrql-bom</module>
 		<module>fyrql-core</module>
 		<module>fyrql-connector-spi</module>
 		<module>fyrql-exec</module>
@@ -163,6 +164,14 @@
 		  the test oracles bring such libraries along on purpose.
 		-->
 		<fyrql.native.skip>true</fyrql.native.skip>
+		<!--
+		  The profile release: the internal packages that hold no class of the API or the SPI, which the Javadoc leaves
+		  out, and the directories of the README that stands in for the Javadoc or the sources. A module sets a
+		  directory to .github/release/placeholder; one that does not exist adds no JAR.
+		-->
+		<fyrql.javadoc.internal>net.fyrql.connector.files:net.fyrql.core.json:net.fyrql.exec.compiled:net.fyrql.sql.ast:net.fyrql.sql.bind:net.fyrql.sql.parse:net.fyrql.sql.render</fyrql.javadoc.internal>
+		<fyrql.javadoc.placeholder>${project.build.directory}/no-placeholder</fyrql.javadoc.placeholder>
+		<fyrql.sources.placeholder>${project.build.directory}/no-placeholder</fyrql.sources.placeholder>
 	</properties>
 
 	<dependencyManagement>
@@ -624,6 +633,26 @@
 					<artifactId>maven-dependency-plugin</artifactId>
 					<version>3.11.0</version>
 				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-source-plugin</artifactId>
+					<version>3.4.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-javadoc-plugin</artifactId>
+					<version>3.12.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-gpg-plugin</artifactId>
+					<version>3.2.8</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-deploy-plugin</artifactId>
+					<version>3.1.4</version>
+				</plugin>
 			</plugins>
 		</pluginManagement>
 		<plugins>
@@ -740,6 +769,20 @@
 	<profiles>
 		<profile>
 			<!--
+			  From Java 24 on, Netty takes sun.misc.Unsafe only when the JVM allows its memory access, and the Flight SQL
+			  JDBC driver of Arrow, a client in the tests, carries Netty for its memory. FyrQL itself allocates the memory of
+			  Arrow without Netty. Java 21 does not know the option, hence the profile.
+			-->
+			<id>jdk24</id>
+			<activation>
+				<jdk>[24,)</jdk>
+			</activation>
+			<properties>
+				<arrow.add-opens>--add-opens=java.base/java.nio=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow</arrow.add-opens>
+			</properties>
+		</profile>
+		<profile>
+			<!--
 			  The examples under examples/, each a project of its own, built and tested against the modules of this build
 			  without installing them: ./mvnw -Pexamples verify
 			-->
@@ -747,6 +790,95 @@
 			<modules>
 				<module>examples</module>
 			</modules>
+		</profile>
+		<profile>
+			<!--
+			  What Maven Central asks of each published module: the sources and the Javadoc as JARs of their own, and a
+			  signature of every file. The Javadoc covers the packages of the API and the SPI, and the internal packages
+			  that hold classes of them; a module without any, or without sources of its own, carries a JAR with a
+			  README instead. The signatures come from gpg on the machine of the release, with -Dgpg.skip for a build
+			  without them. .github/release/central-bundle.sh deploys into a directory and packs it as the bundle.
+			-->
+			<id>release</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-source-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>attach-sources</id>
+								<goals>
+									<goal>jar-no-fork</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-javadoc-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>attach-javadocs</id>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<doclint>all,-missing</doclint>
+							<!-- The JARs are automatic modules, without a module-info to document. -->
+							<legacyMode>true</legacyMode>
+							<quiet>true</quiet>
+							<excludePackageNames>${fyrql.javadoc.internal}</excludePackageNames>
+						</configuration>
+					</plugin>
+					<plugin>
+						<!-- The README instead of the Javadoc or the sources, in the modules that name its directory. -->
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-jar-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>javadoc-placeholder</id>
+								<phase>package</phase>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+								<configuration>
+									<classifier>javadoc</classifier>
+									<classesDirectory>${fyrql.javadoc.placeholder}</classesDirectory>
+									<skipIfEmpty>true</skipIfEmpty>
+								</configuration>
+							</execution>
+							<execution>
+								<id>sources-placeholder</id>
+								<phase>package</phase>
+								<goals>
+									<goal>jar</goal>
+								</goals>
+								<configuration>
+									<classifier>sources</classifier>
+									<classesDirectory>${fyrql.sources.placeholder}</classesDirectory>
+									<skipIfEmpty>true</skipIfEmpty>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
 		</profile>
 	</profiles>
 </project>

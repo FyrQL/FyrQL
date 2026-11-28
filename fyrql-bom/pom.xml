@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the FyrQL authors
+
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+  This Source Code Form is "Incompatible With Secondary Licenses", as
+  defined by the Mozilla Public License, v. 2.0.
+-->
+<!--
+  The versions of all published modules, for an application to import into its dependencyManagement. Without a
+  parent on purpose: an import takes the whole dependencyManagement of the BOM, and that of the parent would set the
+  versions of the libraries of the application, such as Jackson or JUnit. Its version is that of the build.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>io.github.fyrql</groupId>
+	<artifactId>fyrql-bom</artifactId>
+	<version>0.24.5</version>
+	<packaging>pom</packaging>
+
+	<name>FyrQL BOM</name>
+	<description>The versions of all published modules of FyrQL, to import into the dependencyManagement of an application.</description>
+	<url>https://github.com/FyrQL/FyrQL</url>
+
+	<licenses>
+		<license>
+			<name>MPL-2.0</name>
+			<url>https://mozilla.org/MPL/2.0/</url>
+		</license>
+	</licenses>
+
+	<developers>
+		<developer>
+			<id>stefan-zobel</id>
+			<name>Stefan Zobel</name>
+			<url>https://github.com/stefan-zobel</url>
+			<organization>FyrQL</organization>
+			<organizationUrl>https://github.com/FyrQL</organizationUrl>
+		</developer>
+	</developers>
+
+	<scm>
+		<connection>scm:git:https://github.com/FyrQL/FyrQL.git</connection>
+		<developerConnection>scm:git:ssh://git@github.com/FyrQL/FyrQL.git</developerConnection>
+		<url>https://github.com/FyrQL/FyrQL</url>
+		<tag>HEAD</tag>
+	</scm>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-core</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-spi</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-exec</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-codegen</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-sql</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-memory</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-csv</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-json</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-parquet</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-http</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-odata</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-jdbc</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-s3</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-iceberg</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-connector-xlsx</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-optimizer</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-engine</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-config</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-jdbc</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-jdbc-all</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-arrow</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-flight-sql</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-flight-sql-all</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-pgwire</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-pgwire-all</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.github.fyrql</groupId>
+				<artifactId>fyrql-spring-boot-starter</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-install-plugin</artifactId>
+					<version>3.1.4</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-deploy-plugin</artifactId>
+					<version>3.1.4</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-gpg-plugin</artifactId>
+					<version>3.2.8</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
+	</build>
+
+	<profiles>
+		<profile>
+			<!-- As the profile release of the parent of the other modules: the signature of the POM. -->
+			<id>release</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-gpg-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>sign-artifacts</id>
+								<phase>verify</phase>
+								<goals>
+									<goal>sign</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+</project>

@@ -17,7 +17,7 @@
 	<parent>
 		<groupId>io.github.fyrql</groupId>
 		<artifactId>fyrql</artifactId>
-		<version>0.24.0</version>
+		<version>0.24.5</version>
 	</parent>
 
 	<artifactId>fyrql-flight-sql-all</artifactId>
@@ -27,6 +27,11 @@
 	<properties>
 		<fyrql.module.name>net.fyrql.flight.all</fyrql.module.name>
 		<fyrql.native.skip>false</fyrql.native.skip>
+		<!-- No sources of its own: the profile release packs a README instead of the Javadoc and the sources. -->
+		<maven.javadoc.skip>true</maven.javadoc.skip>
+		<fyrql.javadoc.placeholder>${project.basedir}/../.github/release/placeholder</fyrql.javadoc.placeholder>
+		<maven.source.skip>true</maven.source.skip>
+		<fyrql.sources.placeholder>${project.basedir}/../.github/release/placeholder</fyrql.sources.placeholder>
 	</properties>
 
 	<!--
@@ -162,7 +167,12 @@
 							<goal>shade</goal>
 						</goals>
 						<configuration>
-							<createDependencyReducedPom>false</createDependencyReducedPom>
+							<!--
+							  The published POM names no dependencies, since the JAR carries them all; it lies under target, not
+							  next to this POM.
+							-->
+							<createDependencyReducedPom>true</createDependencyReducedPom>
+							<dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
 							<artifactSet>
 								<!--
 								  Annotations for compilers and checkers only, which the JVM does without when it

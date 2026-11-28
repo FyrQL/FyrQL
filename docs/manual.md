@@ -2,7 +2,7 @@
 
 # FyrQL manual
 
-This manual describes FyrQL 0.24.0 in full: its Java API and settings, the connectors and
+This manual describes FyrQL 0.24.5 in full: its Java API and settings, the connectors and
 what they push down, writing and loading, views, the configuration file, the JDBC
 driver, Arrow, the Flight SQL server, the SQL it takes and where it differs from DuckDB,
 how it runs queries and how to observe them, with measurements. The [PostgreSQL wire protocol
@@ -1795,7 +1795,10 @@ its Arrow type, so that `DECIMAL(p,s)` and `HUGEINT` are both `DECIMAL`, returne
 `BigDecimal`, a `DATE` is a `java.sql.Date`, a `TIME` a `java.sql.Time` in
 milliseconds and an `INTERVAL` a `PeriodDuration` of the driver; the types of FyrQL are
 in the type
-names of `getColumns` of its `DatabaseMetaData`.
+names of `getColumns` of its `DatabaseMetaData`. On Java 24 and later, the driver needs
+the JVM options `--add-opens=java.base/java.nio=ALL-UNNAMED` and
+`--sun-misc-unsafe-memory-access=allow`, since the Netty inside it takes its memory
+through `sun.misc.Unsafe`.
 
 ### Docker
 
@@ -3160,7 +3163,7 @@ Not covered are the internal packages and classes, the output of `EXPLAIN` and
 `EXPLAIN ANALYZE`, the format of the files spilled to disk, the texts of messages, the
 names and fields of the JFR events, the code that code generation writes, the rows of
 `pg_catalog` and `information_schema` of the PostgreSQL wire protocol server beyond what
-its section says of them, and the Maven coordinates.
+its section says of them.
 
 Each package says its tier in its Javadoc, and a class that differs from its package says
 its own; a test checks that the API and the SPI name no internal type and that this table
@@ -3211,6 +3214,7 @@ internal: `FyrQL.catalog()`, `JdbcConnector.sql()` and `JdbcDialect.sql()`.
 
 | Module | Content |
 | --- | --- |
+| `fyrql-bom` | the versions of all published modules, to import into the `dependencyManagement` of an application; without a parent, so that it sets the versions of no other libraries |
 | `fyrql-core` | data types, values, vectors and batches, expressions, functions, logical plan |
 | `fyrql-connector-spi` | the interfaces that connectors implement |
 | `fyrql-exec` | the vectorized interpreter, the choice of pipelines, the parallel execution of segments, and the interfaces of code generation |
@@ -3237,7 +3241,7 @@ internal: `FyrQL.catalog()`, `JdbcConnector.sql()` and `JdbcDialect.sql()`.
 | `fyrql-pgwire` | a server for an engine over the wire protocol of PostgreSQL, for psql, psycopg, the JDBC driver of PostgreSQL and the tools built on them |
 | `fyrql-pgwire-all` | the PostgreSQL wire protocol server with the engine, code generation and all connectors in one executable JAR, without Arrow; the drivers of the databases are not in it |
 | `fyrql-spring-boot-starter` | an engine as a bean of Spring Boot 4, configured in `application.yml`, with a health indicator and, on request, a `DataSource` |
-| `fyrql-test` | the differential test harness against DuckDB and the tests that use it |
+| `fyrql-test` | the differential test harness against DuckDB and the tests that use it; not published |
 | `fyrql-bench` | JMH benchmarks of the interpreter against compiled code, of the operators on one and on several threads, of the scans of CSV and Parquet files, and of the conversion to and from Arrow; not published |
 
 Each JAR names its module in the entry `Automatic-Module-Name` of its manifest, such as
@@ -3263,6 +3267,12 @@ Java 21 or later is required; the Maven wrapper fetches Maven itself.
 With `-Pexamples`, the build also builds the [examples](../examples/README.md) against its
 modules, without installing them, and runs each, whose test checks that it prints what its
 README shows.
+
+With `-Prelease`, each published module also gets a JAR of its sources and one of its
+Javadoc, which covers the packages of the API and the SPI and checks their comments, and
+every file is signed with gpg; `-Dgpg.skip` leaves the signatures out. The script
+`.github/release/central-bundle.sh` builds a release with it into a bundle for Maven
+Central, as [CONTRIBUTING](../CONTRIBUTING.md#releasing) describes.
 
 The tests of `fyrql-test` run DuckDB through its JDBC driver, which is a test dependency only;
 `fyrql-bench` uses it to write its Parquet file.
