@@ -55,7 +55,8 @@ class StatisticsDifferentialTest {
             // Keys without ties, as DuckDB takes either of equal keys on several threads.
             "SELECT corr(x, f), regr_count(i, x)::BIGINT, regr_syy(m, x), regr_sxx(id, f), arg_min(id, x),"
                     + " arg_max(i, x), min_by(m, id) FROM data",
-            "SELECT g, arg_min(x, id), arg_max(m, x), regr_slope(DISTINCT x, i % 100) FROM data GROUP BY g",
+            // A slope near 1, as the rounding of a slope near 0 of uncorrelated columns exceeds the tolerance.
+            "SELECT g, arg_min(x, id), arg_max(m, x), regr_slope(DISTINCT x + i % 100, i % 100) FROM data GROUP BY g",
             "SELECT id, corr(x, i) OVER (PARTITION BY g ORDER BY id ROWS BETWEEN 20 PRECEDING AND 20 FOLLOWING),"
                     + " arg_max(id, x) OVER (PARTITION BY g ORDER BY id) FROM data WHERE g < 20 ORDER BY id");
 
