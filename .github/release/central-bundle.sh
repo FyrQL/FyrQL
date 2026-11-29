@@ -19,8 +19,11 @@
 # It deploys all published modules with the profile release into target/central-staging,
 # in the layout of a Maven repository with the signatures and checksums, checks that every
 # module is there with its POM, JAR, sources and Javadoc, each with its signature and
-# checksums, and packs the directory as target/central-bundle-<version>.zip. The tests do
-# not run: run ./mvnw -B -ntp clean verify on the same commit first.
+# checksums, and packs the directory as target/central-bundle-<version>.zip. The JARs with
+# everything are not published on Maven Central, whose limit on the size of the releases of a
+# month they would exceed: the script puts them with their signatures and a list of their
+# SHA-256 checksums into target/github-release-<version>, to attach to the release on GitHub.
+# The tests do not run: run ./mvnw -B -ntp clean verify on the same commit first.
 #
 # --no-sign builds without signatures, to try the script; the Portal does not take such a
 # bundle. GPG names the gpg to sign with, if it is not the one on the PATH, e.g. GPG=gpg2
@@ -149,20 +152,23 @@ for artifact in $deployed; do
             *) problem "unexpected file $file" ;;
         esac
     done
-    # Outside of the dependency management, a published POM names no dependency that the
-    # JAR carries: the JARs with everything name none but those of their tests.
-    case "$artifact" in
-        *-all)
-            if ! awk '/<dependencyManagement>/ { managed = 1 } /<\/dependencyManagement>/ { managed = 0 }
-                      !managed && /<dependency>/ { open = 1; test = 0 }
-                      open && /<scope>test<\/scope>/ { test = 1 }
-                      open && /<\/dependency>/ { open = 0; if (!test) found = 1 }
-                      END { exit found }' "$pom"; then
-                problem "the POM of $artifact names dependencies"
-            fi
-            ;;
-    esac
 done
+
+# The JARs with everything, for the release on GitHub.
+assets=target/github-release-$version
+rm -rf "$assets"
+mkdir -p "$assets"
+for module in $(sed -n 's#^\t\t<module>\(.*-all\)</module>$#\1#p' pom.xml); do
+    file=$module/target/$module-$version.jar
+    [ -f "$file" ] || { problem "missing $file"; continue; }
+    cp "$file" "$assets"
+    if $sign; then
+        "$gpg" --batch --quiet --verify "$file.asc" "$file" 2> /dev/null \
+            || { problem "no or a wrong signature of $file"; continue; }
+        cp "$file.asc" "$assets"
+    fi
+done
+[ -n "$(ls "$assets")" ] || problem "no JARs with everything in pom.xml"
 
 [ "$problems" -eq 0 ] || fail "no bundle, problems: $problems"
 
@@ -174,3 +180,5 @@ if [ -n "${JAVA_HOME:-}" ]; then
 fi
 "$jar" --create --no-manifest --file "$bundle" -C "$staging" io
 echo "central-bundle: $bundle with $(find "$staging" -type f | wc -l) files"
+(cd "$assets" && sha256sum -- *.jar > SHA256SUMS)
+echo "central-bundle: $assets for the release on GitHub:" $(cd "$assets" && ls)

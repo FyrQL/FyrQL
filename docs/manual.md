@@ -1481,7 +1481,9 @@ and there are no stored procedures and no generated keys.
 
 The JAR of `fyrql-jdbc-all` holds the driver with the engine, code generation and all
 connectors, with the libraries they use renamed under `net.fyrql.internal`, but not the
-JDBC drivers of databases. This builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
+JDBC drivers of databases. From 1.0.0 on, each [release on
+GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is not on Maven Central.
+This builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
 
 ```
 ./mvnw -B -ntp clean package -pl fyrql-jdbc-all -am -DskipTests
@@ -1578,7 +1580,9 @@ engine, through which clients in other languages query it over gRPC and receive 
 results as Arrow vectors, such as Python with the Flight SQL driver of
 [ADBC](https://arrow.apache.org/adbc/), and JDBC tools with the Flight SQL JDBC driver of
 Arrow. The JAR of `fyrql-flight-sql-all` holds the server with the engine, code
-generation and all connectors, and starts it from a configuration file. This builds it as
+generation and all connectors, and starts it from a configuration file. From 1.0.0 on,
+each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is
+not on Maven Central. This builds it as
 `fyrql-flight-sql-all/target/fyrql-flight-sql-all-<version>.jar`:
 
 ```
@@ -3234,12 +3238,12 @@ internal: `FyrQL.catalog()`, `JdbcConnector.sql()` and `JdbcDialect.sql()`.
 | `fyrql-engine` | the public Java API and the catalog over the registered sources and those of the file formats on the class path |
 | `fyrql-config` | the configuration file in YAML, and connectors found by their type; its JAR carries Jackson and SnakeYAML renamed under `net.fyrql.internal.config`, so that an application keeps its own versions |
 | `fyrql-jdbc` | a JDBC driver that runs an engine in the process of the application |
-| `fyrql-jdbc-all` | the JDBC driver with the engine, code generation and all connectors in one JAR, for tools such as DBeaver; the drivers of the databases are not in it |
+| `fyrql-jdbc-all` | the JDBC driver with the engine, code generation and all connectors in one JAR, for tools such as DBeaver; the drivers of the databases are not in it; not on Maven Central, but attached to each release on GitHub |
 | `fyrql-arrow` | results as Apache Arrow vectors through an `ArrowReader`, and Arrow vectors as batches |
 | `fyrql-flight-sql` | an Arrow Flight SQL server for an engine |
-| `fyrql-flight-sql-all` | the Flight SQL server with the engine, code generation and all connectors in one executable JAR; the drivers of the databases are not in it |
+| `fyrql-flight-sql-all` | the Flight SQL server with the engine, code generation and all connectors in one executable JAR; the drivers of the databases are not in it; not on Maven Central, but attached to each release on GitHub |
 | `fyrql-pgwire` | a server for an engine over the wire protocol of PostgreSQL, for psql, psycopg, the JDBC driver of PostgreSQL and the tools built on them |
-| `fyrql-pgwire-all` | the PostgreSQL wire protocol server with the engine, code generation and all connectors in one executable JAR, without Arrow; the drivers of the databases are not in it |
+| `fyrql-pgwire-all` | the PostgreSQL wire protocol server with the engine, code generation and all connectors in one executable JAR, without Arrow; the drivers of the databases are not in it; not on Maven Central, but attached to each release on GitHub |
 | `fyrql-spring-boot-starter` | an engine as a bean of Spring Boot 4, configured in `application.yml`, with a health indicator and, on request, a `DataSource` |
 | `fyrql-test` | the differential test harness against DuckDB and the tests that use it; not published |
 | `fyrql-bench` | JMH benchmarks of the interpreter against compiled code, of the operators on one and on several threads, of the scans of CSV and Parquet files, and of the conversion to and from Arrow; not published |
@@ -3272,7 +3276,9 @@ With `-Prelease`, each published module also gets a JAR of its sources and one o
 Javadoc, which covers the packages of the API and the SPI and checks their comments, and
 every file is signed with gpg; `-Dgpg.skip` leaves the signatures out. The script
 `.github/release/central-bundle.sh` builds a release with it into a bundle for Maven
-Central, as [CONTRIBUTING](../CONTRIBUTING.md#releasing) describes.
+Central, as [CONTRIBUTING](../CONTRIBUTING.md#releasing) describes. The JARs with
+everything are not in it, since Maven Central limits the size of the releases of a month;
+the release on GitHub carries them.
 
 The tests of `fyrql-test` run DuckDB through its JDBC driver, which is a test dependency only;
 `fyrql-bench` uses it to write its Parquet file.

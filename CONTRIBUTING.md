@@ -32,16 +32,19 @@ A release is made by the maintainers, by hand:
 2. Build the bundle for Maven Central with `bash .github/release/central-bundle.sh`. It
    deploys the published modules, signed with gpg, into `target/central-staging`, checks
    that each has its POM, JAR, sources and Javadoc with signatures and checksums, and packs
-   them as `target/central-bundle-<version>.zip`. `GPG` names another gpg than the one on
-   the `PATH`, and `--no-sign` tries the script without signatures.
-3. Try the JARs of `target/central-staging`: the JDBC driver in DBeaver, a query through
-   the Flight SQL server, and psql and DBeaver through the PostgreSQL wire protocol
-   server.
+   them as `target/central-bundle-<version>.zip`. The JARs with everything are not on
+   Maven Central, whose limit on the size of the releases of a month they would exceed:
+   the script puts them with their signatures and `SHA256SUMS` into
+   `target/github-release-<version>`. `GPG` names another gpg than the one on the `PATH`,
+   and `--no-sign` tries the script without signatures.
+3. Try the JARs of `target/github-release-<version>`: the JDBC driver in DBeaver, a
+   query through the Flight SQL server, and psql and DBeaver through the PostgreSQL wire
+   protocol server.
 4. Upload the bundle in the Central Portal ("Publish Component"), wait until it is
    validated, and publish it.
 5. Commit, tag the commit with the version, and push both; the tag of a version from
    1.0.0 on also publishes the images of Docker. Then create the release on GitHub with
-   its notes.
+   its notes and attach the files of `target/github-release-<version>`.
 
 ## License
 

@@ -543,9 +543,10 @@ URL share one engine and its tables in memory; the last one to close closes it, 
 `closeDelay` keeps it open for a while, such as `closeDelay=5m`, or for good with `-1`.
 
 For DBeaver and other tools, `fyrql-jdbc-all` holds the driver with the engine and all
-connectors in one JAR. From version 1.0.0 on, it is on Maven Central, as
-`https://repo1.maven.org/maven2/io/github/fyrql/fyrql-jdbc-all/<version>/fyrql-jdbc-all-<version>.jar`;
-until then, this builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
+connectors in one JAR. From version 1.0.0 on, each [release on
+GitHub](https://github.com/FyrQL/FyrQL/releases) carries it, as
+`fyrql-jdbc-all-<version>.jar`; unlike the other modules, it is not on Maven Central.
+Until then, this builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
 
 ```
 ./mvnw -B -ntp clean package -pl fyrql-jdbc-all -am -DskipTests
@@ -553,9 +554,8 @@ until then, this builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.ja
 
 In the Driver Manager of DBeaver, a new driver gets the class name
 `net.fyrql.jdbc.FyrQLDriver`, the URL template `jdbc:fyrql:?config={file}` without user
-and password, and as libraries the JAR, or the artifact
-`io.github.fyrql:fyrql-jdbc-all:<version>` of Maven Central, and the JDBC drivers of the
-databases that the configuration file names. A connection with that driver then asks for the file. A
+and password, and as libraries the JAR and the JDBC drivers of the databases that the
+configuration file names. A connection with that driver then asks for the file. A
 connection is always in auto-commit: each statement takes effect at once, and `commit` and
 `rollback` do nothing, so DBeaver stays in auto-commit, its default. The rows of a table
 with a primary key can be edited in the grid of DBeaver.
@@ -588,10 +588,9 @@ executable JAR with the engine and all connectors, which this builds and starts 
 java -jar fyrql-flight-sql-all/target/fyrql-flight-sql-all-<version>.jar fyrql.yaml
 ```
 
-From version 1.0.0 on, the JAR is on Maven Central as
-`io/github/fyrql/fyrql-flight-sql-all/<version>/fyrql-flight-sql-all-<version>.jar` below
-`https://repo1.maven.org/maven2/`, and the server is an image of Docker as well, as
-[Docker](manual.md#docker) describes.
+From version 1.0.0 on, each [release on GitHub](https://github.com/FyrQL/FyrQL/releases)
+carries the JAR as `fyrql-flight-sql-all-<version>.jar`, and the server is an image of
+Docker as well, as [Docker](manual.md#docker) describes.
 
 The server listens on `127.0.0.1:32010` and takes every client there; a section `server`
 in the file sets another address, users and passwords or a token, and TLS. Statements of
@@ -637,8 +636,8 @@ this builds and starts on the same `fyrql.yaml`:
 java -jar fyrql-pgwire-all/target/fyrql-pgwire-all-<version>.jar fyrql.yaml
 ```
 
-As the Flight SQL server, it is on Maven Central from version 1.0.0 on, as
-`fyrql-pgwire-all-<version>.jar`, and an image of Docker ([Docker](pgwire.md#docker)).
+As the Flight SQL server, it comes from version 1.0.0 on with each release on GitHub, as
+`fyrql-pgwire-all-<version>.jar`, and as an image of Docker ([Docker](pgwire.md#docker)).
 
 The server listens on `127.0.0.1:5433` and takes every client there; a section `pgwire`
 in the file sets another address, users and passwords, and TLS, and the limits of the

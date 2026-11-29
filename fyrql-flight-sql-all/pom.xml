@@ -27,11 +27,13 @@
 	<properties>
 		<fyrql.module.name>net.fyrql.flight.all</fyrql.module.name>
 		<fyrql.native.skip>false</fyrql.native.skip>
-		<!-- No sources of its own: the profile release packs a README instead of the Javadoc and the sources. -->
+		<!--
+		  Not on Maven Central, whose limit on the size of the releases of a month the JARs with everything would
+		  exceed; the release on GitHub carries them instead. No sources of their own, so neither Javadoc nor sources.
+		-->
+		<maven.deploy.skip>true</maven.deploy.skip>
 		<maven.javadoc.skip>true</maven.javadoc.skip>
-		<fyrql.javadoc.placeholder>${project.basedir}/../.github/release/placeholder</fyrql.javadoc.placeholder>
 		<maven.source.skip>true</maven.source.skip>
-		<fyrql.sources.placeholder>${project.basedir}/../.github/release/placeholder</fyrql.sources.placeholder>
 	</properties>
 
 	<!--
@@ -168,7 +170,7 @@
 						</goals>
 						<configuration>
 							<!--
-							  The published POM names no dependencies, since the JAR carries them all; it lies under target, not
+							  The installed POM names no dependencies, since the JAR carries them all; it lies under target, not
 							  next to this POM.
 							-->
 							<createDependencyReducedPom>true</createDependencyReducedPom>

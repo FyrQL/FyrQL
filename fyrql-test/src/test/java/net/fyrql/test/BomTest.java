@@ -29,13 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The BOM names every published module, which are all modules of the build but the tests and the benchmarks, in the
- * version of the build, and has no parent, so that an import brings no versions of other libraries along.
+ * The BOM names every published module, which are all modules of the build but those that set maven.deploy.skip (the
+ * tests, the benchmarks and the JARs with everything, which the release on GitHub carries), in the version of the
+ * build, and has no parent, so that an import brings no versions of other libraries along.
  */
 class BomTest {
-
-    /** The modules of the build that are not published. */
-    private static final Set<String> NOT_PUBLISHED = Set.of("fyrql-bom", "fyrql-test", "fyrql-bench");
 
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
 
@@ -51,7 +49,7 @@ class BomTest {
         Set<String> published = new TreeSet<>();
         for (Element module : children(child(root, "modules"), "module")) {
             String name = module.getTextContent().trim();
-            if (!NOT_PUBLISHED.contains(name)) {
+            if (!name.equals("fyrql-bom") && !skipsDeploy(read(ROOT.resolve(name).resolve("pom.xml")))) {
                 published.add(name);
             }
         }
@@ -63,6 +61,12 @@ class BomTest {
             listed.add(text(dependency, "artifactId"));
         }
         assertEquals(published, listed, "the modules in the BOM");
+    }
+
+    private static boolean skipsDeploy(Element pom) {
+        Element properties = child(pom, "properties");
+        Element skip = properties == null ? null : child(properties, "maven.deploy.skip");
+        return skip != null && skip.getTextContent().trim().equals("true");
     }
 
     private static Element read(Path pom) throws Exception {

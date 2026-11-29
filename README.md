@@ -179,9 +179,10 @@ From version 1.0.0 on, FyrQL is on Maven Central with the group `io.github.fyrql
 application imports the BOM `fyrql-bom`, which sets the versions of all modules, and
 depends on `fyrql-engine` and the connectors of its sources; [What you
 need](docs/getting-started.md#what-you-need) shows the POM. The JDBC driver and both
-servers come as JARs with everything as well, and the servers as images of Docker. Until
-1.0.0, the build below installs the modules into the local Maven repository with
-`./mvnw -B -ntp install -DskipTests`.
+servers come as JARs with everything as well, attached to each [release on
+GitHub](https://github.com/FyrQL/FyrQL/releases) rather than on Maven Central, and the
+servers as images of Docker. Until 1.0.0, the build below installs the modules into the
+local Maven repository with `./mvnw -B -ntp install -DskipTests`.
 
 ## Building
 

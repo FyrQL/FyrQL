@@ -151,11 +151,6 @@
 			</dependency>
 			<dependency>
 				<groupId>io.github.fyrql</groupId>
-				<artifactId>fyrql-jdbc-all</artifactId>
-				<version>${project.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.github.fyrql</groupId>
 				<artifactId>fyrql-arrow</artifactId>
 				<version>${project.version}</version>
 			</dependency>
@@ -166,17 +161,7 @@
 			</dependency>
 			<dependency>
 				<groupId>io.github.fyrql</groupId>
-				<artifactId>fyrql-flight-sql-all</artifactId>
-				<version>${project.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.github.fyrql</groupId>
 				<artifactId>fyrql-pgwire</artifactId>
-				<version>${project.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>io.github.fyrql</groupId>
-				<artifactId>fyrql-pgwire-all</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

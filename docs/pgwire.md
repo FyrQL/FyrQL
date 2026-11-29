@@ -17,7 +17,9 @@ PostgreSQL, version 3.0, so that psql, psycopg, the JDBC driver of PostgreSQL an
 tools built on them, such as DBeaver, Metabase, Grafana and Superset, query the sources of
 FyrQL without a driver of their own. It needs nothing but the JDK. The JAR of
 `fyrql-pgwire-all` holds the server with the engine, code generation and all connectors,
-without Arrow, gRPC and Netty, and starts it from a configuration file. This builds it as
+without Arrow, gRPC and Netty, and starts it from a configuration file. From 1.0.0 on,
+each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is
+not on Maven Central. This builds it as
 `fyrql-pgwire-all/target/fyrql-pgwire-all-<version>.jar`:
 
 ```
