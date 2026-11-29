@@ -37,7 +37,7 @@ its sources and, for compiled code, `fyrql-codegen`:
         <dependency>
             <groupId>io.github.fyrql</groupId>
             <artifactId>fyrql-bom</artifactId>
-            <version>0.24.5</version>
+            <version>1.0.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -63,14 +63,14 @@ its sources and, for compiled code, `fyrql-codegen`:
 </dependencies>
 ```
 
-With Gradle, that is `implementation(platform("io.github.fyrql:fyrql-bom:0.24.5"))` and
+With Gradle, that is `implementation(platform("io.github.fyrql:fyrql-bom:1.0.0"))` and
 then each module without a version, as in `implementation("io.github.fyrql:fyrql-engine")`.
 The other connectors are `fyrql-connector-json`, `-parquet`, `-xlsx`, `-iceberg`, `-s3`,
 `-http`, `-odata` and `-jdbc`; [Modules](manual.md#modules) lists all modules.
 
-The modules are on Maven Central from version 1.0.0 on. Until then, and for a version of
-your own, build them from the sources once and install them into the local Maven
-repository; the Maven wrapper fetches Maven itself:
+The modules are on Maven Central. For a version of your own, build them from the sources
+once and install them into the local Maven repository; the Maven wrapper fetches Maven
+itself:
 
 ```
 ./mvnw -B -ntp install -DskipTests
@@ -543,10 +543,10 @@ URL share one engine and its tables in memory; the last one to close closes it, 
 `closeDelay` keeps it open for a while, such as `closeDelay=5m`, or for good with `-1`.
 
 For DBeaver and other tools, `fyrql-jdbc-all` holds the driver with the engine and all
-connectors in one JAR. From version 1.0.0 on, each [release on
-GitHub](https://github.com/FyrQL/FyrQL/releases) carries it, as
-`fyrql-jdbc-all-<version>.jar`; unlike the other modules, it is not on Maven Central.
-Until then, this builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
+connectors in one JAR. Each [release on GitHub](https://github.com/FyrQL/FyrQL/releases)
+carries it, as `fyrql-jdbc-all-<version>.jar`; unlike the other modules, it is not on
+Maven Central. For a version of your own, this builds it as
+`fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
 
 ```
 ./mvnw -B -ntp clean package -pl fyrql-jdbc-all -am -DskipTests
@@ -588,9 +588,9 @@ executable JAR with the engine and all connectors, which this builds and starts 
 java -jar fyrql-flight-sql-all/target/fyrql-flight-sql-all-<version>.jar fyrql.yaml
 ```
 
-From version 1.0.0 on, each [release on GitHub](https://github.com/FyrQL/FyrQL/releases)
-carries the JAR as `fyrql-flight-sql-all-<version>.jar`, and the server is an image of
-Docker as well, as [Docker](manual.md#docker) describes.
+Each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) carries the JAR as
+`fyrql-flight-sql-all-<version>.jar`, and the server is an image of Docker as well, as
+[Docker](manual.md#docker) describes.
 
 The server listens on `127.0.0.1:32010` and takes every client there; a section `server`
 in the file sets another address, users and passwords or a token, and TLS. Statements of
@@ -636,7 +636,7 @@ this builds and starts on the same `fyrql.yaml`:
 java -jar fyrql-pgwire-all/target/fyrql-pgwire-all-<version>.jar fyrql.yaml
 ```
 
-As the Flight SQL server, it comes from version 1.0.0 on with each release on GitHub, as
+As the Flight SQL server, it comes with each release on GitHub, as
 `fyrql-pgwire-all-<version>.jar`, and as an image of Docker ([Docker](pgwire.md#docker)).
 
 The server listens on `127.0.0.1:5433` and takes every client there; a section `pgwire`
@@ -671,8 +671,8 @@ connection; with more sources, a query reaches the tables of the others by three
 such as `shop.main.customers`. A column without an alias has the label PostgreSQL gives
 it, such as `count` for `count(*)`.
 
-From 1.0.0 on, the server also comes as a Docker image, `ghcr.io/fyrql/fyrql-pgwire`,
-which takes the file from a volume; see [Docker](pgwire.md#docker).
+The image of Docker, `ghcr.io/fyrql/fyrql-pgwire`, takes the file from a volume; see
+[Docker](pgwire.md#docker).
 
 More: [PostgreSQL wire protocol server](pgwire.md), [psql](pgwire.md#psql),
 [psycopg](pgwire.md#psycopg).

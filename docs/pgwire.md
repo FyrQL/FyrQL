@@ -17,9 +17,9 @@ PostgreSQL, version 3.0, so that psql, psycopg, the JDBC driver of PostgreSQL an
 tools built on them, such as DBeaver, Metabase, Grafana and Superset, query the sources of
 FyrQL without a driver of their own. It needs nothing but the JDK. The JAR of
 `fyrql-pgwire-all` holds the server with the engine, code generation and all connectors,
-without Arrow, gRPC and Netty, and starts it from a configuration file. From 1.0.0 on,
-each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is
-not on Maven Central. This builds it as
+without Arrow, gRPC and Netty, and starts it from a configuration file. Each [release
+on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is not on Maven
+Central. For a version of your own, this builds it as
 `fyrql-pgwire-all/target/fyrql-pgwire-all-<version>.jar`:
 
 ```
@@ -292,9 +292,9 @@ error of a source.
 
 ## Docker
 
-From 1.0.0 on, every release publishes an image of the server in the GitHub Container
-Registry, for amd64 and arm64: `ghcr.io/fyrql/fyrql-pgwire:<version>`, also under the
-tags of its minor and major version, such as `1.0` and `1`, and `latest`. It holds the
+Every release publishes an image of the server in the GitHub Container Registry, for
+amd64 and arm64: `ghcr.io/fyrql/fyrql-pgwire:<version>`, also under the tags of its
+minor and major version, such as `1.0` and `1`, and `latest`. It holds the
 JAR on a JRE 21 of Eclipse Temurin on Ubuntu and starts the server as the user 10001 from
 `/config/fyrql.yaml` on `0.0.0.0` and port 5433:
 

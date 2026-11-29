@@ -21,7 +21,7 @@
 
 	<groupId>io.github.fyrql</groupId>
 	<artifactId>fyrql-bom</artifactId>
-	<version>0.24.5</version>
+	<version>1.0.0</version>
 	<packaging>pom</packaging>
 
 	<name>FyrQL BOM</name>

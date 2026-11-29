@@ -66,7 +66,7 @@ warehouse first.
   Python reads through ADBC into pyarrow and pandas. A server that speaks the wire
   protocol of PostgreSQL, also in one executable JAR, lets psql, psycopg, DBeaver,
   Metabase, Grafana and Superset query it as they query PostgreSQL, the other sources by
-  `source.schema.table`. From 1.0.0 on, both servers come as Docker images as well.
+  `source.schema.table`. Both servers come as Docker images as well.
   Rules for the files that statements may read and write, which the servers close by
   default, time limits for queries, and sessions with their own time zone, search path
   and timeout for each connection and client let others use an engine.
@@ -163,26 +163,26 @@ code against the interpreter and of spilling are under
 
 ## Status
 
-FyrQL is young: version 0.x, not yet used in production, and its API may still change
-until 1.0.0. It writes and changes tables in memory and databases, but not files, and has
-no transactions over several statements; aggregations, sorts, windows and joins with keys
-spill to disk
-above the memory budget, but a join spilled partition by partition runs on one thread;
-and where native code is fine and the sources are ones DuckDB reads, DuckDB is faster.
+FyrQL follows [Semantic Versioning](docs/manual.md#compatibility): its API, its SPI and
+the keys of its configuration stay compatible within 1.x. It writes and changes tables in
+memory and databases, but not files, and has no transactions over several statements;
+aggregations, sorts, windows and joins with keys spill to disk above the memory budget,
+but a join spilled partition by partition runs on one thread; and where native code is
+fine and the sources are ones DuckDB reads, DuckDB is faster.
 FyrQL is meant for Java applications and JDBC tools that query data across databases,
 files and services in plain Java: any JDBC driver, connectors written in Java, and no
 native libraries or extensions to load.
 
 ## Using it
 
-From version 1.0.0 on, FyrQL is on Maven Central with the group `io.github.fyrql`. An
-application imports the BOM `fyrql-bom`, which sets the versions of all modules, and
-depends on `fyrql-engine` and the connectors of its sources; [What you
-need](docs/getting-started.md#what-you-need) shows the POM. The JDBC driver and both
-servers come as JARs with everything as well, attached to each [release on
-GitHub](https://github.com/FyrQL/FyrQL/releases) rather than on Maven Central, and the
-servers as images of Docker. Until 1.0.0, the build below installs the modules into the
-local Maven repository with `./mvnw -B -ntp install -DskipTests`.
+FyrQL is on Maven Central with the group `io.github.fyrql`. An application imports the
+BOM `fyrql-bom`, which sets the versions of all modules, and depends on `fyrql-engine`
+and the connectors of its sources; [What you need](docs/getting-started.md#what-you-need)
+shows the POM. The JDBC driver and both servers come as JARs with everything as well,
+attached to each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) rather
+than on Maven Central, and the servers as images of Docker. For a version of your own,
+the build below installs the modules into the local Maven repository with
+`./mvnw -B -ntp install -DskipTests`.
 
 ## Building
 

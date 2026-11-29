@@ -2,9 +2,8 @@
 
 ## Supported versions
 
-Until 1.0.0, only the newest release gets fixes. From 1.0.0 on, the newest 1.x release
-does; there are no fixes for older releases, so that a fix comes with an update to the
-newest one.
+Only the newest 1.x release gets fixes; there are no fixes for older releases, so that a
+fix comes with an update to the newest one.
 
 ## Reporting a vulnerability
 

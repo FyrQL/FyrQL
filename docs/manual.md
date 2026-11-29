@@ -2,7 +2,7 @@
 
 # FyrQL manual
 
-This manual describes FyrQL 0.24.5 in full: its Java API and settings, the connectors and
+This manual describes FyrQL 1.0.0 in full: its Java API and settings, the connectors and
 what they push down, writing and loading, views, the configuration file, the JDBC
 driver, Arrow, the Flight SQL server, the SQL it takes and where it differs from DuckDB,
 how it runs queries and how to observe them, with measurements. The [PostgreSQL wire protocol
@@ -1481,9 +1481,10 @@ and there are no stored procedures and no generated keys.
 
 The JAR of `fyrql-jdbc-all` holds the driver with the engine, code generation and all
 connectors, with the libraries they use renamed under `net.fyrql.internal`, but not the
-JDBC drivers of databases. From 1.0.0 on, each [release on
+JDBC drivers of databases. Each [release on
 GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is not on Maven Central.
-This builds it as `fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
+For a version of your own, this builds it as
+`fyrql-jdbc-all/target/fyrql-jdbc-all-<version>.jar`:
 
 ```
 ./mvnw -B -ntp clean package -pl fyrql-jdbc-all -am -DskipTests
@@ -1580,9 +1581,9 @@ engine, through which clients in other languages query it over gRPC and receive 
 results as Arrow vectors, such as Python with the Flight SQL driver of
 [ADBC](https://arrow.apache.org/adbc/), and JDBC tools with the Flight SQL JDBC driver of
 Arrow. The JAR of `fyrql-flight-sql-all` holds the server with the engine, code
-generation and all connectors, and starts it from a configuration file. From 1.0.0 on,
-each [release on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is
-not on Maven Central. This builds it as
+generation and all connectors, and starts it from a configuration file. Each [release
+on GitHub](https://github.com/FyrQL/FyrQL/releases) carries it; it is not on Maven
+Central. For a version of your own, this builds it as
 `fyrql-flight-sql-all/target/fyrql-flight-sql-all-<version>.jar`:
 
 ```
@@ -1806,8 +1807,8 @@ through `sun.misc.Unsafe`.
 
 ### Docker
 
-From 1.0.0 on, every release publishes an image of the server in the GitHub Container
-Registry, for amd64 and arm64, as for the [PostgreSQL wire protocol
+Every release publishes an image of the server in the GitHub Container Registry, for
+amd64 and arm64, as for the [PostgreSQL wire protocol
 server](pgwire.md#docker), with the same layout: the JAR on a JRE 21 of Eclipse Temurin,
 the configuration file `/config/fyrql.yaml`, the data under `/data`, the JDBC drivers
 under `/drivers`, the user 10001, and `0.0.0.0` with the port 32010:
@@ -3132,10 +3133,9 @@ a list and a struct; back from Arrow in 84, 354 and 552 ms.
 
 ## Compatibility
 
-From version 1.0.0 on, FyrQL follows [Semantic Versioning](https://semver.org): a minor
-version adds to what is promised and a patch version fixes it, and only a major version
-breaks it. Until then, in the versions 0.x, anything may still change. The promise
-covers
+FyrQL follows [Semantic Versioning](https://semver.org): a minor version adds to what
+is promised and a patch version fixes it, and only a major version breaks it. The
+promise covers
 
 - the API for applications and the SPI for connectors, the packages and classes the
   table below lists as such;
